@@ -2,7 +2,20 @@
   "permissions": {
     "allow": [
       "mcp__Claude_Preview__preview_start",
-      "Bash(npm run *)"
+      "Bash(npm run *)",
+      "PowerShell(-join \\(\\(1..32\\) | ForEach-Object { '{0:x}' -f \\(Get-Random -Maximum 16\\) }\\))",
+      "Bash(npx tsc *)",
+      "PowerShell(try { $r = Invoke-WebRequest -Uri \"https://export.arxiv.org/api/query?search_query=cat:cs.LG&max_results=2\" -UseBasicParsing -TimeoutSec 15; \"HTTP $\\($r.StatusCode\\), CORS: $\\($r.Headers['Access-Control-Allow-Origin']\\), entries: $\\([regex]::Matches\\($r.Content, '<entry>'\\).Count\\)\" } catch { \"FAILED: $\\($_.Exception.Message\\)\" })",
+      "Bash(git add *)",
+      "Bash(git commit -m 'feat: 云同步可靠性修复 + 视觉升级 + 新增音乐/番茄钟/倒计时/arXiv模块 *)",
+      "Bash(git push *)",
+      "PowerShell(\"== TCP 443 ==\"; \\(Test-NetConnection 101.35.244.171 -Port 443 -WarningAction SilentlyContinue\\).TcpTestSucceeded; \"== TCP 8443 ==\"; \\(Test-NetConnection 101.35.244.171 -Port 8443 -WarningAction SilentlyContinue\\).TcpTestSucceeded; \"== eattoday ==\"; try { \\(Invoke-WebRequest -Uri \"https://eattoday.xinymao.cn\" -UseBasicParsing -TimeoutSec 10\\).StatusCode } catch { \"FAILED: $\\($_.Exception.Message\\)\" }; \"== api 443 ==\"; try { \\(Invoke-WebRequest -Uri \"https://api.xinymao.cn/health\" -UseBasicParsing -TimeoutSec 10\\).Content } catch { \"FAILED: $\\($_.Exception.Message\\)\" }; \"== proxy check ==\"; netsh winhttp show proxy; Get-ItemProperty \"HKCU:\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Internet Settings\" | Select-Object ProxyEnable, ProxyServer | Format-List)",
+      "PowerShell(Get-Process | Where-Object { $_.ProcessName -match 'v2ray|xray|clash|mihomo|sing-box|naive|hysteria|Netch|nekoray|karing' } | Select-Object ProcessName, Id; \"== TUN adapter ==\"; Get-NetAdapter | Where-Object { $_.InterfaceDescription -match 'TUN|TAP|WireGuard|sing' } | Select-Object Name, InterfaceDescription, Status)",
+      "PowerShell(try { \\(Invoke-WebRequest -Uri \"https://api.xinymao.cn/health\" -UseBasicParsing -TimeoutSec 10\\).Content } catch { \"443 FAILED: $\\($_.Exception.Message\\)\" }; try { \\(Invoke-WebRequest -Uri \"https://api.xinymao.cn:8443/health\" -UseBasicParsing -TimeoutSec 10\\).Content } catch { \"8443 FAILED: $\\($_.Exception.Message\\)\" })",
+      "PowerShell([Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; try { \\(Invoke-WebRequest -Uri \"https://api.xinymao.cn/health\" -UseBasicParsing -TimeoutSec 10\\).Content } catch { \"443 FAILED: $\\($_.Exception.Message\\)\" }; curl.exe -s --max-time 10 \"https://api.xinymao.cn/health\"; curl.exe -s --max-time 10 \"https://api.xinymao.cn:8443/health\")",
+      "Bash(git commit *)",
+      "PowerShell(Get-ChildItem \"$env:USERPROFILE\\\\.claude\\\\skills\" | Select-Object Mode, LastWriteTime, Name)",
+      "Bash(git checkout *)"
     ]
   }
 }
