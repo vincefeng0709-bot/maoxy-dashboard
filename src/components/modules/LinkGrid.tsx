@@ -135,7 +135,7 @@ export default function LinkGrid({ id, title, icon: Icon, storageKey, defaults, 
               <button
                 onClick={() => setConfirmTarget({ type: 'section' })}
                 title="删除分类"
-                className="rounded-lg p-1.5 text-zinc-300 dark:text-zinc-600 opacity-0 group-hover/card:opacity-100 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all"
+                className="rounded-lg p-1.5 text-zinc-300 dark:text-zinc-600 opacity-0 group-hover/card:opacity-100 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-[opacity,color,background-color]"
               >
                 <Trash2 size={13} />
               </button>

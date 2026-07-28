@@ -191,7 +191,7 @@ export default function SettingsPanel({
                       key={value}
                       onClick={() => onUpdate({ ...settings, theme: value })}
                       className={[
-                        'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all',
+                        'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors',
                         settings.theme === value
                           ? 'bg-claude-50 dark:bg-claude-900/20 text-claude-600 dark:text-claude-400 border border-claude-200 dark:border-claude-800/50'
                           : 'hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-transparent',
@@ -226,7 +226,7 @@ export default function SettingsPanel({
                         key={value}
                         onClick={() => onUpdate({ ...settings, wallpaper: value })}
                         className={[
-                          'flex-1 rounded-xl px-3 py-2.5 text-sm transition-all border',
+                          'flex-1 rounded-xl px-3 py-2.5 text-sm transition-colors border',
                           active
                             ? 'bg-claude-50 dark:bg-claude-900/20 text-claude-600 dark:text-claude-400 border-claude-200 dark:border-claude-800/50'
                             : 'hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-transparent',

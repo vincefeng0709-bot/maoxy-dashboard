@@ -110,7 +110,7 @@ export default function CustomSectionAddButton() {
                   key={name}
                   onClick={() => setForm((f) => ({ ...f, iconName: name }))}
                   className={[
-                    'flex items-center justify-center w-8 h-8 rounded-lg transition-all',
+                    'flex items-center justify-center w-8 h-8 rounded-lg transition-colors',
                     form.iconName === name
                       ? 'bg-claude-500 text-white'
                       : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700',

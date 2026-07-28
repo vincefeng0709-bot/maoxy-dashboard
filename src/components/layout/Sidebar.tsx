@@ -105,7 +105,7 @@ export default function Sidebar({ onSettingsOpen, activeSection, syncStatus = 'i
               onClick={() => scrollTo(item.anchor)}
               title={item.label}
               className={[
-                'group relative flex flex-col items-center justify-center w-10 h-10 rounded-xl transition-all duration-150',
+                'group relative flex flex-col items-center justify-center w-10 h-10 rounded-xl transition-colors duration-150',
                 isActive
                   ? 'bg-claude-50 dark:bg-claude-900/30 text-claude-600 dark:text-claude-400'
                   : 'text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 hover:text-zinc-700 dark:hover:text-zinc-200',
@@ -145,7 +145,7 @@ export default function Sidebar({ onSettingsOpen, activeSection, syncStatus = 'i
         <button
           onClick={onSettingsOpen}
           title="设置"
-          className="group relative flex items-center justify-center w-10 h-10 rounded-xl text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 hover:text-zinc-700 dark:hover:text-zinc-200 transition-all"
+          className="group relative flex items-center justify-center w-10 h-10 rounded-xl text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
         >
           <Settings size={16} />
           <span className="absolute left-full ml-2 px-2 py-1 rounded-lg bg-zinc-900 dark:bg-zinc-700 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50">

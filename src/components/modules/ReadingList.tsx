@@ -61,7 +61,7 @@ export default function ReadingList() {
               key={t}
               onClick={() => setFilter(t)}
               className={[
-                'px-3 py-1 rounded-lg text-xs font-medium transition-all',
+                'px-3 py-1 rounded-lg text-xs font-medium transition-colors',
                 filter === t
                   ? 'bg-zinc-800 dark:bg-zinc-100 text-white dark:text-zinc-900'
                   : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700',
@@ -114,7 +114,7 @@ export default function ReadingList() {
                     </div>
                     <button
                       onClick={() => deleteItem(item.id)}
-                      className="opacity-0 group-hover:opacity-100 text-zinc-300 hover:text-red-400 dark:text-zinc-600 dark:hover:text-red-400 transition-all flex-shrink-0 mt-0.5"
+                      className="opacity-0 group-hover:opacity-100 text-zinc-300 hover:text-red-400 dark:text-zinc-600 dark:hover:text-red-400 transition-[opacity,color] flex-shrink-0 mt-0.5"
                     >
                       <Trash2 size={13} />
                     </button>
@@ -136,7 +136,7 @@ export default function ReadingList() {
                   key={t}
                   onClick={() => setForm((f) => ({ ...f, type: t }))}
                   className={[
-                    'flex-1 py-2 rounded-xl text-sm font-medium transition-all border',
+                    'flex-1 py-2 rounded-xl text-sm font-medium transition-colors border',
                     form.type === t
                       ? 'border-claude-400 bg-claude-50 dark:bg-claude-900/20 text-claude-600 dark:text-claude-400'
                       : 'border-zinc-200 dark:border-zinc-700 text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-800',

@@ -123,7 +123,7 @@ export default function TodoModule() {
               </button>
               <span
                 className={[
-                  'flex-1 text-sm transition-all',
+                  'flex-1 text-sm transition-colors',
                   todo.completed
                     ? 'line-through text-zinc-400 dark:text-zinc-600'
                     : 'text-zinc-700 dark:text-zinc-200',
@@ -133,7 +133,7 @@ export default function TodoModule() {
               </span>
               <button
                 onClick={() => deleteTodo(todo.id)}
-                className="opacity-0 group-hover:opacity-100 text-zinc-300 hover:text-red-400 dark:text-zinc-600 dark:hover:text-red-400 transition-all"
+                className="opacity-0 group-hover:opacity-100 text-zinc-300 hover:text-red-400 dark:text-zinc-600 dark:hover:text-red-400 transition-[opacity,color]"
               >
                 <Trash2 size={13} />
               </button>

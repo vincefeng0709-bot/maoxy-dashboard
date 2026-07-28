@@ -79,7 +79,7 @@ export default function SearchCenter() {
             }}
             whileTap={{ scale: 0.95 }}
             className={[
-              'px-3 py-1.5 rounded-xl text-xs font-medium transition-all duration-150',
+              'px-3 py-1.5 rounded-xl text-xs font-medium transition-colors duration-150',
               engine === eng.id
                 ? 'text-white shadow-sm'
                 : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700',
@@ -104,7 +104,7 @@ export default function SearchCenter() {
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={current.placeholder}
-          className="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white/80 dark:bg-zinc-800/80 px-4 py-2.5 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 outline-none focus:ring-2 focus:ring-claude-400/40 transition-all"
+          className="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white/80 dark:bg-zinc-800/80 px-4 py-2.5 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 outline-none focus:ring-2 focus:ring-claude-400/40 transition-shadow"
         />
         <button
           onClick={handleSearch}

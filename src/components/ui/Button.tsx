@@ -36,7 +36,7 @@ export default function Button({
     <button
       {...props}
       className={[
-        'inline-flex items-center gap-1.5 rounded-xl font-medium transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed',
+        'inline-flex items-center gap-1.5 rounded-xl font-medium transition-[background-color,color,opacity] duration-150 disabled:opacity-50 disabled:cursor-not-allowed',
         variants[variant],
         sizes[size],
         className,

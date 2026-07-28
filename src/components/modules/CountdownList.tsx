@@ -89,7 +89,7 @@ export default function CountdownList() {
                     </span>
                     <button
                       onClick={() => setItems((prev) => prev.filter((i) => i.id !== item.id))}
-                      className="rounded-md p-1 text-zinc-300 dark:text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-red-500 transition-all"
+                      className="rounded-md p-1 text-zinc-300 dark:text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-red-500 transition-[opacity,color]"
                     >
                       <Trash2 size={12} />
                     </button>
