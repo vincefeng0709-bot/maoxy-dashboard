@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { DUR, EASE_OUT } from '../../lib/motion'
 import { BookOpen, Plus, Trash2, ExternalLink, FileText, Rss, Play } from 'lucide-react'
 import GlassCard from '../ui/GlassCard'
 import Modal from '../ui/Modal'
@@ -78,6 +79,7 @@ export default function ReadingList() {
               <motion.p
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
+                transition={{ duration: DUR.fast, ease: EASE_OUT }}
                 className="text-center text-sm text-zinc-400 dark:text-zinc-600 py-8"
               >
                 暂无内容 📚
@@ -93,6 +95,7 @@ export default function ReadingList() {
                     initial={{ opacity: 0, y: -4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: DUR.base, ease: EASE_OUT }}
                     className="flex items-start gap-2 group rounded-xl p-2 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors"
                   >
                     <span className={`flex-shrink-0 rounded-lg p-1.5 mt-0.5 ${cfg.color}`}>

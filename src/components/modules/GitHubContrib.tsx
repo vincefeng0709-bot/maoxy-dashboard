@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
+import { DUR, EASE_OUT } from '../../lib/motion'
 import { Github, RefreshCw } from 'lucide-react'
 import GlassCard from '../ui/GlassCard'
 import Button from '../ui/Button'
@@ -52,6 +53,7 @@ export default function GitHubContrib() {
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: 'auto' }}
           exit={{ opacity: 0, height: 0 }}
+          transition={{ duration: DUR.base, ease: EASE_OUT }}
           className="flex gap-2 mb-4"
         >
           <input

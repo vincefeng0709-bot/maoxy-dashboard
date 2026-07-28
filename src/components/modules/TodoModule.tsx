@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { DUR, EASE_OUT } from '../../lib/motion'
 import { CheckSquare, Plus, Trash2, Circle, CheckCircle2 } from 'lucide-react'
 import GlassCard from '../ui/GlassCard'
 import Button from '../ui/Button'
@@ -84,7 +85,7 @@ export default function TodoModule() {
             className="h-full rounded-full bg-claude-500"
             initial={{ width: 0 }}
             animate={{ width: `${(completedCount / todos.length) * 100}%` }}
-            transition={{ duration: 0.4, ease: 'easeOut' }}
+            transition={{ duration: DUR.slow, ease: EASE_OUT }}
           />
         </div>
       )}
@@ -96,6 +97,7 @@ export default function TodoModule() {
             <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
+              transition={{ duration: DUR.fast, ease: EASE_OUT }}
               className="text-center text-sm text-zinc-400 dark:text-zinc-600 py-6"
             >
               暂无待办事项 ✨
@@ -108,7 +110,7 @@ export default function TodoModule() {
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 10, height: 0 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: DUR.base, ease: EASE_OUT }}
               className="flex items-center gap-2 group rounded-xl px-2 py-1.5 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/50 transition-colors"
             >
               <button

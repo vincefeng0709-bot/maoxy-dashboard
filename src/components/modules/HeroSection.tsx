@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion'
 import { useTime } from '../../hooks/useTime'
+import { DUR, EASE_OUT } from '../../lib/motion'
 import { getGreeting, formatDate, formatTime } from '../../utils'
 
 interface Props {
@@ -12,11 +13,8 @@ export default function HeroSection({ userName }: Props) {
 
   return (
     <section id="hero" className="px-6 pt-10 pb-6">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: 'easeOut' }}
-      >
+      {/* 时钟是打开页面第一眼要读的内容，不做入场动画 */}
+      <div>
         <div className="flex flex-col">
           <p className="flex items-center gap-2 font-mono text-xs tracking-widest text-claude-600 dark:text-claude-400">
             <span className="w-1.5 h-1.5 rounded-full bg-claude-500" />
@@ -29,12 +27,13 @@ export default function HeroSection({ userName }: Props) {
             key={formatTime(now).slice(0, 5)}
             initial={{ opacity: 0.7 }}
             animate={{ opacity: 1 }}
+            transition={{ duration: DUR.fast, ease: EASE_OUT }}
             className="font-mono text-5xl md:text-6xl font-bold tracking-tight tabular-nums text-zinc-900 dark:text-zinc-50 mt-4"
           >
             {formatTime(now)}
           </motion.p>
         </div>
-      </motion.div>
+      </div>
     </section>
   )
 }

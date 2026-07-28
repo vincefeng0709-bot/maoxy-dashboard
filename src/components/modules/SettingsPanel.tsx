@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import Button from '../ui/Button'
 import { exportJSON } from '../../utils'
+import { DUR, EASE_OUT } from '../../lib/motion'
 import type { Settings as SettingsType, ThemeMode } from '../../types'
 
 interface SyncState {
@@ -125,7 +126,8 @@ export default function SettingsPanel({
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, transition: { duration: DUR.fast, ease: EASE_OUT } }}
+            transition={{ duration: DUR.base, ease: EASE_OUT }}
             onClick={onClose}
             className="absolute inset-0 bg-black/30 backdrop-blur-sm"
           />

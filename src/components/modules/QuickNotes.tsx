@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { DUR, EASE_OUT } from '../../lib/motion'
 import { FileText, Eye, Edit3, Check } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import GlassCard from '../ui/GlassCard'
@@ -37,6 +38,7 @@ export default function QuickNotes() {
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0 }}
+                transition={{ duration: DUR.fast, ease: EASE_OUT }}
                 className="flex items-center gap-1 text-xs text-emerald-500"
               >
                 <Check size={11} />

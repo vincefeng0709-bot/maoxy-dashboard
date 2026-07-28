@@ -18,6 +18,7 @@ import {
   Newspaper,
 } from 'lucide-react'
 import { useCustomSections, getIconComponent } from '../modules/CustomSectionManager'
+import { DUR, EASE_OUT } from '../../lib/motion'
 
 interface NavItem {
   id: string
@@ -77,7 +78,7 @@ export default function Sidebar({ onSettingsOpen, activeSection, syncStatus = 'i
     <motion.aside
       initial={{ x: -20, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
-      transition={{ duration: 0.4 }}
+      transition={{ duration: DUR.slow, ease: EASE_OUT }}
       className="hidden md:flex flex-col w-16 fixed left-0 top-0 h-full z-40
         bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl
         border-r border-zinc-100 dark:border-zinc-800/60"
@@ -105,7 +106,7 @@ export default function Sidebar({ onSettingsOpen, activeSection, syncStatus = 'i
               onClick={() => scrollTo(item.anchor)}
               title={item.label}
               className={[
-                'group relative flex flex-col items-center justify-center w-10 h-10 rounded-xl transition-colors duration-150',
+                'group relative flex flex-col items-center justify-center w-10 h-10 rounded-xl transition-colors duration-fast',
                 isActive
                   ? 'bg-claude-50 dark:bg-claude-900/30 text-claude-600 dark:text-claude-400'
                   : 'text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 hover:text-zinc-700 dark:hover:text-zinc-200',
@@ -115,7 +116,7 @@ export default function Sidebar({ onSettingsOpen, activeSection, syncStatus = 'i
               {isActive && (
                 <motion.div
                   layoutId="nav-indicator"
-                  transition={{ duration: 0.15 }}
+                  transition={{ duration: DUR.fast, ease: EASE_OUT }}
                   className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-claude-500"
                 />
               )}
@@ -133,7 +134,7 @@ export default function Sidebar({ onSettingsOpen, activeSection, syncStatus = 'i
         className="group relative flex items-center justify-center py-2"
         title={syncDotLabel[syncStatus]}
       >
-        <span className={`w-1.5 h-1.5 rounded-full transition-colors duration-300 ${syncDotStyle[syncStatus]}`} />
+        <span className={`w-1.5 h-1.5 rounded-full transition-colors duration-slow ${syncDotStyle[syncStatus]}`} />
         <span className="absolute left-full ml-2 px-2 py-1 rounded-lg bg-zinc-900 dark:bg-zinc-700 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50">
           {syncDotLabel[syncStatus]}
           {lastSync && ` · ${lastSync.toLocaleTimeString('zh-CN', { hour12: false })}`}

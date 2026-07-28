@@ -30,6 +30,7 @@ import SettingsPanel from './components/modules/SettingsPanel'
 import { pullFromCloud, pushToCloud } from './hooks/useCloudSync'
 
 import { useLocalStorage, DATA_CHANGED_EVENT } from './hooks/useLocalStorage'
+import { DUR, EASE_OUT } from './lib/motion'
 import { useTheme } from './hooks/useTheme'
 
 import {
@@ -177,7 +178,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 transition-colors duration-300">
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 transition-colors duration-slow">
       {wallpaper === 'aurora' && <AuroraBackground />}
 
       {/* Sidebar */}
@@ -374,7 +375,7 @@ export default function App() {
           <motion.footer
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ delay: 1 }}
+            transition={{ delay: 1, duration: DUR.slow, ease: EASE_OUT }}
             className="mt-16 pb-4 text-center font-mono text-[11px] tracking-wide text-zinc-300 dark:text-zinc-700"
           >
             MAOXY DASHBOARD · {new Date().getFullYear()}

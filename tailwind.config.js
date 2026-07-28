@@ -31,6 +31,13 @@ export default {
       backdropBlur: {
         xs: '2px',
       },
+      // 动效时长 token（framer 侧对应 src/lib/motion.ts 的 DUR）
+      transitionDuration: {
+        DEFAULT: '150ms', // 未标注时长的 transition 统一走 fast 档
+        fast: '150ms',
+        base: '200ms',
+        slow: '300ms',
+      },
     },
   },
   plugins: [],

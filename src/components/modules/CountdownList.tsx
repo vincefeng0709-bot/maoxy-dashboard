@@ -6,6 +6,7 @@ import Modal from '../ui/Modal'
 import Button from '../ui/Button'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { generateId } from '../../utils'
+import { DUR, EASE_OUT } from '../../lib/motion'
 import type { CountdownItem } from '../../types'
 
 function daysUntil(date: string): number {
@@ -71,7 +72,7 @@ export default function CountdownList() {
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.97 }}
-                    transition={{ duration: 0.15 }}
+                    transition={{ duration: DUR.fast, ease: EASE_OUT }}
                     className="group flex items-center gap-3 rounded-xl px-3 py-2.5 bg-zinc-50 dark:bg-zinc-800/60"
                   >
                     <div className="flex-1 min-w-0">

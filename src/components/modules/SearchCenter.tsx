@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react'
 import { motion } from 'framer-motion'
+import { DUR, EASE_OUT } from '../../lib/motion'
 import { Search } from 'lucide-react'
 import GlassCard from '../ui/GlassCard'
 import type { SearchEngine, SearchEngineConfig } from '../../types'
@@ -78,8 +79,9 @@ export default function SearchCenter() {
               inputRef.current?.focus()
             }}
             whileTap={{ scale: 0.95 }}
+            transition={{ duration: DUR.fast, ease: EASE_OUT }}
             className={[
-              'px-3 py-1.5 rounded-xl text-xs font-medium transition-colors duration-150',
+              'px-3 py-1.5 rounded-xl text-xs font-medium transition-colors duration-fast',
               engine === eng.id
                 ? 'text-white shadow-sm'
                 : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700',
@@ -108,7 +110,7 @@ export default function SearchCenter() {
         />
         <button
           onClick={handleSearch}
-          className="px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-sm active:scale-[0.98] transition-[background-color,transform] duration-150"
+          className="px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-sm active:scale-[0.98] transition-[background-color,transform] duration-fast"
           style={{ backgroundColor: current.color }}
         >
           搜索
