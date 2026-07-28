@@ -106,14 +106,13 @@ export default function SearchCenter() {
           placeholder={current.placeholder}
           className="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white/80 dark:bg-zinc-800/80 px-4 py-2.5 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 outline-none focus:ring-2 focus:ring-claude-400/40 transition-all"
         />
-        <motion.button
-          whileTap={{ scale: 0.96 }}
+        <button
           onClick={handleSearch}
-          className="px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-sm transition-colors duration-150"
+          className="px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-sm active:scale-[0.98] transition-[background-color,transform] duration-150"
           style={{ backgroundColor: current.color }}
         >
           搜索
-        </motion.button>
+        </button>
       </div>
     </GlassCard>
   )

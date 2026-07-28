@@ -168,7 +168,7 @@ export default function LinkGrid({ id, title, icon: Icon, storageKey, defaults, 
                     href={link.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2 rounded-xl px-2.5 py-2 bg-zinc-50 dark:bg-zinc-800/60 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-transparent hover:border-zinc-200 dark:hover:border-zinc-700 transition-colors duration-150 group/link"
+                    className="flex items-center gap-2 rounded-xl px-2.5 py-2 bg-zinc-50 dark:bg-zinc-800/60 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-transparent hover:border-zinc-200 dark:hover:border-zinc-700 active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 group/link"
                   >
                     <SiteIcon url={link.url} emoji={link.emoji} />
                     <span className="text-sm font-medium text-zinc-700 dark:text-zinc-200 truncate flex-1">
@@ -180,7 +180,7 @@ export default function LinkGrid({ id, title, icon: Icon, storageKey, defaults, 
                     />
                   </a>
                   {/* edit/delete overlay */}
-                  <div className="absolute top-1 right-1 hidden group-hover:flex gap-0.5">
+                  <div className="absolute top-1 right-1 flex gap-0.5 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity duration-150">
                     <button
                       onClick={(e) => { e.preventDefault(); openEdit(link) }}
                       className="rounded-md p-1 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 shadow-sm text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"

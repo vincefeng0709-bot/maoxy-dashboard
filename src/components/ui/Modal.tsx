@@ -24,7 +24,7 @@ export default function Modal({ isOpen, onClose, title, children }: Props) {
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
+            exit={{ opacity: 0, scale: 0.95, y: 10, transition: { duration: 0.15, ease: 'easeOut' } }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
             className="relative z-10 w-full max-w-md rounded-2xl border border-white/20 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-2xl shadow-2xl"
           >

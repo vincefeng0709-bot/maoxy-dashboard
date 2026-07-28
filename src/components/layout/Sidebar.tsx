@@ -115,6 +115,7 @@ export default function Sidebar({ onSettingsOpen, activeSection, syncStatus = 'i
               {isActive && (
                 <motion.div
                   layoutId="nav-indicator"
+                  transition={{ duration: 0.15 }}
                   className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-claude-500"
                 />
               )}
@@ -132,7 +133,7 @@ export default function Sidebar({ onSettingsOpen, activeSection, syncStatus = 'i
         className="group relative flex items-center justify-center py-2"
         title={syncDotLabel[syncStatus]}
       >
-        <span className={`w-1.5 h-1.5 rounded-full ${syncDotStyle[syncStatus]}`} />
+        <span className={`w-1.5 h-1.5 rounded-full transition-colors duration-300 ${syncDotStyle[syncStatus]}`} />
         <span className="absolute left-full ml-2 px-2 py-1 rounded-lg bg-zinc-900 dark:bg-zinc-700 text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50">
           {syncDotLabel[syncStatus]}
           {lastSync && ` · ${lastSync.toLocaleTimeString('zh-CN', { hour12: false })}`}
