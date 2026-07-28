@@ -20,9 +20,6 @@ export default function GlassCard({
     <motion.div
       id={id}
       onClick={onClick}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: 'easeOut' }}
       whileHover={hover ? { y: -2 } : undefined}
       className={[
         'rounded-2xl border',
