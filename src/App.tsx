@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { motion } from 'framer-motion'
+import { motion, MotionConfig } from 'framer-motion'
 import { Settings as SettingsIcon, Menu, X } from 'lucide-react'
 import {
   Bot,
@@ -176,6 +176,7 @@ export default function App() {
   const wallpaper = settings.wallpaper ?? 'aurora'
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 transition-colors duration-300">
       {wallpaper === 'aurora' && <AuroraBackground />}
 
@@ -393,5 +394,6 @@ export default function App() {
         onPull={handlePull}
       />
     </div>
+    </MotionConfig>
   )
 }

@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { Search } from 'lucide-react'
 import GlassCard from '../ui/GlassCard'
 import type { SearchEngine, SearchEngineConfig } from '../../types'
@@ -96,34 +96,25 @@ export default function SearchCenter() {
       </div>
 
       {/* Search input */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={engine}
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.15 }}
-          className="flex gap-2"
+      <div className="flex gap-2">
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder={current.placeholder}
+          className="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white/80 dark:bg-zinc-800/80 px-4 py-2.5 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 outline-none focus:ring-2 focus:ring-claude-400/40 transition-all"
+        />
+        <motion.button
+          whileTap={{ scale: 0.96 }}
+          onClick={handleSearch}
+          className="px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-sm transition-colors duration-150"
+          style={{ backgroundColor: current.color }}
         >
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={current.placeholder}
-            className="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white/80 dark:bg-zinc-800/80 px-4 py-2.5 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 outline-none focus:ring-2 focus:ring-claude-400/40 transition-all"
-          />
-          <motion.button
-            whileTap={{ scale: 0.96 }}
-            onClick={handleSearch}
-            className="px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-sm transition-all"
-            style={{ backgroundColor: current.color }}
-          >
-            搜索
-          </motion.button>
-        </motion.div>
-      </AnimatePresence>
+          搜索
+        </motion.button>
+      </div>
     </GlassCard>
   )
 }
