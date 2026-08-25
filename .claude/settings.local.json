@@ -15,7 +15,11 @@
       "PowerShell([Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; try { \\(Invoke-WebRequest -Uri \"https://api.xinymao.cn/health\" -UseBasicParsing -TimeoutSec 10\\).Content } catch { \"443 FAILED: $\\($_.Exception.Message\\)\" }; curl.exe -s --max-time 10 \"https://api.xinymao.cn/health\"; curl.exe -s --max-time 10 \"https://api.xinymao.cn:8443/health\")",
       "Bash(git commit *)",
       "PowerShell(Get-ChildItem \"$env:USERPROFILE\\\\.claude\\\\skills\" | Select-Object Mode, LastWriteTime, Name)",
-      "Bash(git checkout *)"
+      "Bash(git checkout *)",
+      "Bash(git merge *)",
+      "Bash(curl -s -H \"x-sync-token: mx-57a3c5c3783b54ffd0bd0f09277e3bd6\" \"https://api.xinymao.cn/data\" -o /tmp/cloud.json -w \"%{http_code}\\\\n\")",
+      "Bash(node -e \"const d=require\\('/tmp/cloud.json'\\); console.log\\('keys:', Object.keys\\(d\\).length\\); console.log\\('search-history:', JSON.stringify\\(d['search-history']\\)\\); console.log\\('ai-tools count:', \\(d['ai-tools']||[]\\).length\\); console.log\\('custom-sections:', \\(d['custom-sections']||[]\\).map\\(s=>s.title\\).join\\(', '\\)\\); console.log\\('updatedAt:', new Date\\(d._updatedAt||0\\).toLocaleString\\(\\)\\);\")",
+      "Bash(git commit -m 'feat: 搜索中心增加输入联想与搜索历史 *)"
     ]
   }
 }

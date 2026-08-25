@@ -20,6 +20,7 @@ const SYNC_KEYS = [
   'music-config',
   'countdowns',
   'arxiv-config',
+  'search-history',
 ]
 
 export interface SyncResult {
