@@ -46,6 +46,7 @@ export interface Settings {
     pomodoro?: boolean
     countdown?: boolean
     arxiv?: boolean
+    translator?: boolean
   }
 }
 

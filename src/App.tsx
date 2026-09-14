@@ -21,6 +21,7 @@ import MusicPlayer from './components/modules/MusicPlayer'
 import PomodoroTimer from './components/modules/PomodoroTimer'
 import CountdownList from './components/modules/CountdownList'
 import ArxivFeed from './components/modules/ArxivFeed'
+import FloatingTranslator from './components/modules/FloatingTranslator'
 import AuroraBackground from './components/ui/AuroraBackground'
 import QuickNotes from './components/modules/QuickNotes'
 import GitHubContrib from './components/modules/GitHubContrib'
@@ -63,6 +64,7 @@ const DEFAULT_SETTINGS: Settings = {
     pomodoro: true,
     countdown: true,
     arxiv: true,
+    translator: true,
   },
 }
 
@@ -394,6 +396,9 @@ export default function App() {
         onPush={handlePush}
         onPull={handlePull}
       />
+
+      {/* 悬浮翻译 */}
+      {em.translator && <FloatingTranslator />}
     </div>
     </MotionConfig>
   )

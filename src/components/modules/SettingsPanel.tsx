@@ -51,6 +51,7 @@ const moduleLabels: Record<string, string> = {
   countdown: '倒计时',
   music: '音乐播放器',
   arxiv: 'arXiv 论文',
+  translator: '悬浮翻译',
   todo: '今日待办',
   notes: '快速笔记',
   github: 'GitHub 贡献图',

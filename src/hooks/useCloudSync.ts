@@ -21,6 +21,7 @@ const SYNC_KEYS = [
   'countdowns',
   'arxiv-config',
   'search-history',
+  'translator-langs',
 ]
 
 export interface SyncResult {
