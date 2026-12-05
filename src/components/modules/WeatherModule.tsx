@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Cloud, RefreshCw, Droplets, Wind, MapPin } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { DUR, EASE_OUT } from '../../lib/motion'
@@ -16,17 +16,23 @@ export default function WeatherModule() {
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(!city)
 
+  const requestId = useRef(0)
+
   const fetchWeather = useCallback(async (cityName: string) => {
     if (!cityName) return
+    const id = ++requestId.current
+    setWeather(null)
     setLoading(true)
     setError('')
     try {
       const geoRes = await fetch(
         `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1&language=zh&format=json`
       )
+      if (!geoRes.ok) throw new Error('Geocoding failed')
       const geoData = await geoRes.json() as {
         results?: { latitude: number; longitude: number; name: string }[]
       }
+      if (id !== requestId.current) return
       if (!geoData.results?.length) {
         setError('未找到该城市，请检查城市名称')
         setLoading(false)
@@ -36,6 +42,7 @@ export default function WeatherModule() {
       const wRes = await fetch(
         `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m`
       )
+      if (!wRes.ok) throw new Error('Forecast failed')
       const wData = await wRes.json() as {
         current: {
           temperature_2m: number
@@ -44,6 +51,7 @@ export default function WeatherModule() {
           wind_speed_10m: number
         }
       }
+      if (id !== requestId.current) return
       setWeather({
         temperature: Math.round(wData.current.temperature_2m),
         humidity: wData.current.relative_humidity_2m,
@@ -52,14 +60,15 @@ export default function WeatherModule() {
         city: name,
       })
     } catch {
-      setError('获取天气失败，请检查网络连接')
+      if (id === requestId.current) setError('获取天气失败，请检查网络连接')
     } finally {
-      setLoading(false)
+      if (id === requestId.current) setLoading(false)
     }
   }, [])
 
   useEffect(() => {
     if (city) fetchWeather(city)
+    return () => { requestId.current++ }
   }, [city, fetchWeather])
 
   const apply = () => {
@@ -68,7 +77,7 @@ export default function WeatherModule() {
     setCity(val)
     setInput('')
     setEditing(false)
-    fetchWeather(val)
+    if (val === city) fetchWeather(val)
   }
 
   return (

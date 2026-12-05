@@ -18,6 +18,7 @@ import {
   Newspaper,
 } from 'lucide-react'
 import { useCustomSections, getIconComponent } from '../modules/CustomSectionManager'
+import type { Settings as DashboardSettings } from '../../types'
 import { DUR, EASE_OUT } from '../../lib/motion'
 
 interface NavItem {
@@ -45,7 +46,46 @@ const navItems: NavItem[] = [
   { id: 'reading', label: '阅读', icon: BookOpen, anchor: '#reading' },
 ]
 
+const moduleKeys: Record<string, keyof DashboardSettings['enabledModules']> = {
+  ai: 'aiTools', dev: 'devCenter', search: 'search', research: 'research', blog: 'blog',
+  pomodoro: 'pomodoro', countdown: 'countdown', music: 'music', arxiv: 'arxiv',
+  todo: 'todo', notes: 'notes', github: 'github', weather: 'weather', reading: 'reading',
+}
+
+function useNavigation(enabledModules: DashboardSettings['enabledModules']) {
+  const [customSections] = useCustomSections()
+  return [
+    ...navItems.filter(({ id }) => id === 'hero' || enabledModules[moduleKeys[id]] !== false),
+    ...customSections.map((s) => ({
+      id: `custom-${s.id}`,
+      label: s.title,
+      icon: getIconComponent(s.iconName),
+      anchor: `#custom-${s.id}`,
+    })),
+  ]
+}
+
+export function MobileNavigation({ enabledModules, onClose }: {
+  enabledModules: DashboardSettings['enabledModules']
+  onClose: () => void
+}) {
+  const items = useNavigation(enabledModules)
+  return (
+    <nav id="mobile-navigation" aria-label="模块导航"
+      className="md:hidden fixed top-14 inset-x-0 z-30 max-h-[70vh] overflow-auto bg-white dark:bg-zinc-900 shadow-lg p-3 grid grid-cols-2 gap-1">
+      {items.map(({ id, label, icon: Icon, anchor }) => (
+        <a key={id} href={anchor} onClick={onClose}
+          className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          <Icon size={15} aria-hidden="true" />
+          <span className="truncate">{label}</span>
+        </a>
+      ))}
+    </nav>
+  )
+}
+
 interface Props {
+  enabledModules: DashboardSettings['enabledModules']
   onSettingsOpen: () => void
   activeSection?: string
   syncStatus?: 'idle' | 'syncing' | 'ok' | 'error'
@@ -66,11 +106,11 @@ const syncDotLabel: Record<string, string> = {
   error: '同步失败',
 }
 
-export default function Sidebar({ onSettingsOpen, activeSection, syncStatus = 'idle', lastSync }: Props) {
-  const [customSections] = useCustomSections()
+export default function Sidebar({ onSettingsOpen, activeSection, syncStatus = 'idle', lastSync, enabledModules }: Props) {
+  const items = useNavigation(enabledModules)
 
   const scrollTo = (anchor: string) => {
-    const el = document.querySelector(anchor)
+    const el = document.getElementById(anchor.slice(1))
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -92,12 +132,7 @@ export default function Sidebar({ onSettingsOpen, activeSection, syncStatus = 'i
 
       {/* Nav */}
       <nav className="flex-1 flex flex-col items-center gap-1 py-3 overflow-y-auto">
-        {[...navItems, ...customSections.map((s) => ({
-          id: `custom-${s.id}`,
-          label: s.title,
-          icon: getIconComponent(s.iconName),
-          anchor: `#custom-${s.id}`,
-        }))].map((item) => {
+        {items.map((item) => {
           const Icon = item.icon
           const isActive = activeSection === item.id
           return (

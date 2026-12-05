@@ -39,15 +39,9 @@ function statusError(status: number): string {
 }
 
 export async function apiFetch(path: string, options?: RequestInit) {
-  const doFetch = (base: string) =>
-    fetch(`${base}${path}`, {
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-sync-token': SYNC_TOKEN,
-        ...options?.headers,
-      },
-    })
+  const headers = new Headers(options?.headers)
+  headers.set('x-sync-token', SYNC_TOKEN)
+  if (options?.body) headers.set('Content-Type', 'application/json')
 
   // 上次成功的端口优先
   const preferred = localStorage.getItem('api-base-preferred')
@@ -56,17 +50,20 @@ export async function apiFetch(path: string, options?: RequestInit) {
     : API_BASES
 
   let lastError: unknown
-  // 两轮尝试：每轮遍历所有端口，轮间稍作等待
-  for (let round = 0; round < 2; round++) {
-    if (round > 0) await new Promise((r) => setTimeout(r, 800))
-    for (const base of bases) {
-      try {
-        const res = await doFetch(base)
-        localStorage.setItem('api-base-preferred', base)
-        return res
-      } catch (e) {
-        lastError = e
+  for (const base of bases) {
+    options?.signal?.throwIfAborted()
+    try {
+      const timeout = AbortSignal.timeout(8000)
+      const signal = options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout
+      const res = await fetch(`${base}${path}`, { ...options, headers, signal })
+      if (res.ok) {
+        try { localStorage.setItem('api-base-preferred', base) } catch { /* optional cache */ }
       }
+      return res
+    } catch (e) {
+      lastError = e
+      // POST 超时可能已到达服务器，避免立即重复写入。
+      if (options?.method === 'POST' && e instanceof DOMException && e.name === 'TimeoutError') throw e
     }
   }
   throw lastError
@@ -89,7 +86,7 @@ function getCustomKeys(): string[] {
   return keys
 }
 
-function collectLocalData(): Record<string, unknown> {
+export function collectLocalData(): Record<string, unknown> {
   const data: Record<string, unknown> = {}
   ;[...SYNC_KEYS, ...getCustomKeys()].forEach((k) => {
     try {
@@ -99,23 +96,28 @@ function collectLocalData(): Record<string, unknown> {
       // 单个 key 损坏时跳过，不拖垮整次推送
     }
   })
-  const localAt = Number(localStorage.getItem(LOCAL_UPDATED_AT_KEY) ?? 0)
-  data._updatedAt = localAt || Date.now()
   return data
+}
+
+function requestError(error: unknown): string {
+  if (error instanceof DOMException && error.name === 'TimeoutError') return '云同步请求超时，请稍后重试'
+  if (error instanceof TypeError) return '无法连接云同步服务，请检查网络或服务端 HTTPS 证书'
+  return '云同步失败，无法处理同步数据'
 }
 
 export async function pushToCloud(): Promise<SyncResult> {
   try {
+    const data = collectLocalData()
+    if (!Object.keys(data).length) return { ok: false, error: '没有可推送的本地数据' }
+    data._updatedAt = Number(localStorage.getItem(LOCAL_UPDATED_AT_KEY)) || Date.now()
     const res = await apiFetch('/data', {
       method: 'POST',
-      body: JSON.stringify(collectLocalData()),
-      // keepalive 保证页面关闭时请求仍能发出
-      keepalive: true,
+      body: JSON.stringify(data),
     })
     if (!res.ok) return { ok: false, error: statusError(res.status) }
     return { ok: true }
-  } catch {
-    return { ok: false, error: '网络连接失败，请检查网络后重试' }
+  } catch (error) {
+    return { ok: false, error: requestError(error) }
   }
 }
 
@@ -124,7 +126,12 @@ export async function pullFromCloud(): Promise<SyncResult> {
     const res = await apiFetch('/data')
     if (!res.ok) return { ok: false, error: statusError(res.status) }
     const data = (await res.json()) as Record<string, unknown>
-    const keys = Object.keys(data).filter((k) => k !== '_updatedAt')
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return { ok: false, error: '云端数据格式不正确' }
+    }
+    const keys = Object.keys(data).filter((k) =>
+      SYNC_KEYS.includes(k) || /^custom-links-[\w-]+$/.test(k)
+    )
     if (keys.length === 0) return { ok: true, changed: false }
 
     // 本地比云端新（比如上次推送失败）：反向推送，避免覆盖本地修改
@@ -154,10 +161,10 @@ export async function pullFromCloud(): Promise<SyncResult> {
     }
 
     if (changed) {
-      localStorage.setItem(LOCAL_UPDATED_AT_KEY, String(remoteAt || Date.now()))
+      localStorage.setItem(LOCAL_UPDATED_AT_KEY, String(remoteAt || 0))
     }
     return { ok: true, changed }
-  } catch {
-    return { ok: false, error: '网络连接失败，请检查网络后重试' }
+  } catch (error) {
+    return { ok: false, error: requestError(error) }
   }
 }

@@ -69,9 +69,15 @@ export default function FloatingTranslator() {
 
   // 输入防抖翻译；切换语言时对已有内容重新翻译
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      setLoading(false)
+      return
+    }
     const timer = setTimeout(() => run(input), 500)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+      reqIdRef.current++
+    }
   }, [input, open, run])
 
   // 打开面板后聚焦输入框，方便直接粘贴
@@ -129,6 +135,8 @@ export default function FloatingTranslator() {
   }
 
   const clear = () => {
+    reqIdRef.current++
+    setLoading(false)
     setInput('')
     setResult('')
     setError('')

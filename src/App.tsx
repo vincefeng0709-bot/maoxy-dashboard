@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, MotionConfig } from 'framer-motion'
 import { Settings as SettingsIcon, Menu, X } from 'lucide-react'
 import {
@@ -8,7 +8,7 @@ import {
   BookMarked,
 } from 'lucide-react'
 
-import Sidebar from './components/layout/Sidebar'
+import Sidebar, { MobileNavigation } from './components/layout/Sidebar'
 import HeroSection from './components/modules/HeroSection'
 import SearchCenter from './components/modules/SearchCenter'
 import LinkGrid from './components/modules/LinkGrid'
@@ -28,7 +28,7 @@ import GitHubContrib from './components/modules/GitHubContrib'
 import WeatherModule from './components/modules/WeatherModule'
 import ReadingList from './components/modules/ReadingList'
 import SettingsPanel from './components/modules/SettingsPanel'
-import { pullFromCloud, pushToCloud } from './hooks/useCloudSync'
+import { pullFromCloud, pushToCloud, type SyncResult } from './hooks/useCloudSync'
 
 import { useLocalStorage, DATA_CHANGED_EVENT } from './hooks/useLocalStorage'
 import { DUR, EASE_OUT } from './lib/motion'
@@ -76,75 +76,52 @@ export default function App() {
   const [customSections, setCustomSections] = useCustomSections()
   const [syncState, setSyncState] = useState<{
     status: 'idle' | 'syncing' | 'ok' | 'error'
+    retry?: 'push' | 'pull'
     error?: string
     lastSync?: Date
   }>({ status: 'idle' })
 
-  // 启动时从云端拉取数据；只有云端和本地不一致时才刷新，天然避免无限刷新
-  useEffect(() => {
-    pullFromCloud().then((r) => {
-      if (r.ok && r.changed) window.location.reload()
+  const syncQueue = useRef<Promise<void>>(Promise.resolve())
+  const startedSync = useRef(false)
+  const runSync = useCallback((operation: () => Promise<SyncResult>) => {
+    const job = syncQueue.current.then(async () => {
+      setSyncState((s) => ({ ...s, status: 'syncing' }))
+      const result = await operation()
+      if (result.ok && result.changed) {
+        window.location.reload()
+        return
+      }
+      setSyncState((s) => ({
+        status: result.ok ? 'ok' : 'error',
+        retry: operation === pullFromCloud ? 'pull' : 'push',
+        error: result.error,
+        lastSync: result.ok ? new Date() : s.lastSync,
+      }))
     })
+    syncQueue.current = job
   }, [])
 
-  // 数据变化后防抖 2 秒自动推送
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null
+    if (startedSync.current) return
+    startedSync.current = true
+    runSync(pullFromCloud)
+  }, [runSync])
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
     const onChange = () => {
-      if (timer) clearTimeout(timer)
-      timer = setTimeout(async () => {
-        setSyncState((s) => ({ ...s, status: 'syncing' }))
-        const r = await pushToCloud()
-        setSyncState((s) => ({
-          status: r.ok ? 'ok' : 'error',
-          error: r.error,
-          lastSync: r.ok ? new Date() : s.lastSync,
-        }))
-      }, 2000)
+      clearTimeout(timer)
+      timer = setTimeout(() => runSync(pushToCloud), 2000)
     }
     window.addEventListener(DATA_CHANGED_EVENT, onChange)
     return () => {
       window.removeEventListener(DATA_CHANGED_EVENT, onChange)
-      if (timer) clearTimeout(timer)
+      clearTimeout(timer)
     }
-  }, [])
+  }, [runSync])
 
-  // 页面隐藏/关闭时立即推送（fetch keepalive 保证请求发出）
-  useEffect(() => {
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') pushToCloud()
-    }
-    document.addEventListener('visibilitychange', onHide)
-    window.addEventListener('pagehide', onHide)
-    return () => {
-      document.removeEventListener('visibilitychange', onHide)
-      window.removeEventListener('pagehide', onHide)
-    }
-  }, [])
-
-  const handlePush = async () => {
-    setSyncState((s) => ({ ...s, status: 'syncing' }))
-    const r = await pushToCloud()
-    setSyncState((s) => ({
-      status: r.ok ? 'ok' : 'error',
-      error: r.error,
-      lastSync: r.ok ? new Date() : s.lastSync,
-    }))
-  }
-
-  const handlePull = async () => {
-    setSyncState((s) => ({ ...s, status: 'syncing' }))
-    const r = await pullFromCloud()
-    if (r.ok && r.changed) {
-      window.location.reload()
-      return
-    }
-    setSyncState((s) => ({
-      status: r.ok ? 'ok' : 'error',
-      error: r.error,
-      lastSync: r.ok ? new Date() : s.lastSync,
-    }))
-  }
+  const handlePush = () => runSync(pushToCloud)
+  const handlePull = () => runSync(pullFromCloud)
 
   const deleteCustomSection = (id: string, storageKey: string) => {
     setCustomSections((prev) => prev.filter((s) => s.id !== id))
@@ -172,7 +149,7 @@ export default function App() {
     )
     sections.forEach((s) => observer.observe(s))
     return () => observer.disconnect()
-  }, [])
+  }, [settings.enabledModules, customSections])
 
   // 旧版本存储的设置可能缺少新增的模块开关，用默认值补齐
   const em = { ...DEFAULT_SETTINGS.enabledModules, ...settings.enabledModules }
@@ -185,6 +162,7 @@ export default function App() {
 
       {/* Sidebar */}
       <Sidebar
+        enabledModules={em}
         onSettingsOpen={() => setSettingsOpen(true)}
         activeSection={activeSection}
         syncStatus={syncState.status}
@@ -205,12 +183,16 @@ export default function App() {
           </button>
           <button
             onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-expanded={mobileMenuOpen}
+            aria-controls={mobileMenuOpen ? 'mobile-navigation' : undefined}
+            aria-label={mobileMenuOpen ? '关闭模块导航' : '打开模块导航'}
             className="p-2 rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           >
             {mobileMenuOpen ? <X size={16} /> : <Menu size={16} />}
           </button>
         </div>
       </header>
+      {mobileMenuOpen && <MobileNavigation enabledModules={em} onClose={() => setMobileMenuOpen(false)} />}
 
       {/* Main content */}
       <main

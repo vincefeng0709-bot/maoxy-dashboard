@@ -15,12 +15,14 @@ import {
   X,
 } from 'lucide-react'
 import Button from '../ui/Button'
+import { collectLocalData } from '../../hooks/useCloudSync'
 import { exportJSON } from '../../utils'
 import { DUR, EASE_OUT } from '../../lib/motion'
 import type { Settings as SettingsType, ThemeMode } from '../../types'
 
 interface SyncState {
   status: 'idle' | 'syncing' | 'ok' | 'error'
+  retry?: 'push' | 'pull'
   error?: string
   lastSync?: Date
 }
@@ -73,23 +75,8 @@ export default function SettingsPanel({
   }
 
   const handleExport = () => {
-    const data: Record<string, unknown> = { settings }
-    const keys = [
-      'todos', 'quick-note', 'reading-list',
-      'ai-tools', 'dev-links', 'research-links', 'blog-links',
-      'github-username', 'weather-city', 'custom-sections',
-    ]
-    // 自定义分类的链接数据
-    try {
-      const sections = JSON.parse(localStorage.getItem('custom-sections') ?? '[]') as { storageKey?: string }[]
-      sections.forEach((s) => { if (s.storageKey) keys.push(s.storageKey) })
-    } catch { /* ignore */ }
-    keys.forEach((k) => {
-      try {
-        const v = localStorage.getItem(k)
-        if (v) data[k] = JSON.parse(v)
-      } catch { /* ignore */ }
-    })
+    const { 'dashboard-settings': storedSettings, ...data } = collectLocalData()
+    data.settings = storedSettings ?? settings
     exportJSON(data, `maoxy-dashboard-backup-${new Date().toISOString().slice(0, 10)}.json`)
   }
 
@@ -312,7 +299,7 @@ export default function SettingsPanel({
                       同步失败：{syncState.error ?? '未知错误'}
                     </p>
                     <button
-                      onClick={onPush}
+                      onClick={syncState.retry === 'pull' ? onPull : onPush}
                       className="text-xs font-medium text-red-600 dark:text-red-400 underline underline-offset-2 mt-1"
                     >
                       重试

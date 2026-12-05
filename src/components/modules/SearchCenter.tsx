@@ -118,10 +118,17 @@ export default function SearchCenter() {
       setSuggestions([])
       return
     }
+    let current = true
+    setSuggestions([])
     const timer = setTimeout(() => {
-      fetchSuggestions(engine, q).then((list) => setSuggestions(list.slice(0, 8)))
+      fetchSuggestions(engine, q).then((list) => {
+        if (current) setSuggestions(list.slice(0, 8))
+      })
     }, 200)
-    return () => clearTimeout(timer)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
   }, [query, engine])
 
   // 列表变化时重置键盘选中项
@@ -148,7 +155,7 @@ export default function SearchCenter() {
   const doSearch = (raw: string) => {
     const q = raw.trim()
     if (!q) return
-    window.open(current.url + encodeURIComponent(q), '_blank')
+    window.open(current.url + encodeURIComponent(q), '_blank', 'noopener,noreferrer')
     addHistory(q)
     setQuery('')
     setOpen(false)
@@ -171,7 +178,7 @@ export default function SearchCenter() {
       return
     }
     if (e.key === 'Enter') {
-      if (activeIndex >= 0 && activeIndex < items.length) {
+      if (showDropdown && activeIndex >= 0 && activeIndex < items.length) {
         doSearch(items[activeIndex])
       } else {
         doSearch(query)
