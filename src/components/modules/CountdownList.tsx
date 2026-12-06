@@ -1,19 +1,17 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Hourglass, Plus, Trash2 } from 'lucide-react'
+import { Hourglass, Pencil, Plus, Trash2 } from 'lucide-react'
 import GlassCard from '../ui/GlassCard'
 import Modal from '../ui/Modal'
 import Button from '../ui/Button'
+import { useCalendarDay } from '../../hooks/useCalendarDay'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { generateId } from '../../utils'
 import { DUR, EASE_OUT } from '../../lib/motion'
 import type { CountdownItem } from '../../types'
 
-function daysUntil(date: string): number {
-  const target = new Date(date + 'T00:00:00')
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  return Math.round((target.getTime() - today.getTime()) / 86400000)
+function daysUntil(date: string, today: string): number {
+  return (Date.parse(date) - Date.parse(today)) / 86_400_000
 }
 
 function dayStyle(days: number): string {
@@ -26,17 +24,35 @@ function dayStyle(days: number): string {
 export default function CountdownList() {
   const [items, setItems] = useLocalStorage<CountdownItem[]>('countdowns', [])
   const [modalOpen, setModalOpen] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState({ title: '', date: '' })
+  const titleId = useId()
+  const dateId = useId()
+  const today = useCalendarDay()
+  const sorted = [...items].sort((a, b) => {
+    const byStatus = Number(a.date < today) - Number(b.date < today)
+    return byStatus || (a.date < today ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date))
+  })
 
-  const sorted = [...items].sort((a, b) => a.date.localeCompare(b.date))
+  const openForm = (item?: CountdownItem) => {
+    setEditingId(item?.id ?? null)
+    setForm(item ? { title: item.title, date: item.date } : { title: '', date: '' })
+    setModalOpen(true)
+  }
 
-  const handleAdd = () => {
-    if (!form.title.trim() || !form.date) return
-    setItems((prev) => [
-      ...prev,
-      { id: generateId(), title: form.title.trim(), date: form.date, createdAt: new Date().toISOString() },
-    ])
-    setForm({ title: '', date: '' })
+  const handleSave = () => {
+    const title = form.title.trim()
+    if (!title || !form.date) return
+    if (editingId !== null) {
+      setItems((prev) => prev.map((item) =>
+        item.id === editingId ? { ...item, title, date: form.date } : item
+      ))
+    } else {
+      setItems((prev) => [
+        ...prev,
+        { id: generateId(), title, date: form.date, createdAt: new Date().toISOString() },
+      ])
+    }
     setModalOpen(false)
   }
 
@@ -50,7 +66,7 @@ export default function CountdownList() {
               倒计时
             </h2>
           </div>
-          <Button variant="ghost" size="sm" onClick={() => setModalOpen(true)}>
+          <Button variant="ghost" size="sm" onClick={() => openForm()}>
             <Plus size={13} />
             添加
           </Button>
@@ -64,7 +80,7 @@ export default function CountdownList() {
           <div className="flex flex-col gap-1.5">
             <AnimatePresence mode="popLayout">
               {sorted.map((item) => {
-                const days = daysUntil(item.date)
+                const days = daysUntil(item.date, today)
                 return (
                   <motion.div
                     key={item.id}
@@ -89,8 +105,16 @@ export default function CountdownList() {
                       {days < 0 && `已过 ${-days} 天`}
                     </span>
                     <button
+                      type="button" onClick={() => openForm(item)} title="编辑倒计时"
+                      aria-label={`编辑：${item.title}`}
+                      className="shrink-0 rounded-md p-1.5 text-zinc-500 dark:text-zinc-400 hover:text-claude-500 transition-colors"
+                    >
+                      <Pencil size={13} />
+                    </button>
+                    <button
+                      type="button" title="删除倒计时" aria-label={`删除：${item.title}`}
                       onClick={() => setItems((prev) => prev.filter((i) => i.id !== item.id))}
-                      className="rounded-md p-1 text-zinc-300 dark:text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-red-500 transition-[opacity,color]"
+                      className="shrink-0 rounded-md p-1.5 text-zinc-500 dark:text-zinc-400 hover:text-red-500 transition-colors"
                     >
                       <Trash2 size={12} />
                     </button>
@@ -102,12 +126,14 @@ export default function CountdownList() {
         )}
       </GlassCard>
 
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="添加倒计时">
-        <div className="flex flex-col gap-3">
+      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editingId === null ? '添加倒计时' : '编辑倒计时'}>
+        <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); handleSave() }}>
           <div>
-            <label className="text-xs text-zinc-500 dark:text-zinc-400 mb-1 block">事件名称 *</label>
+            <label htmlFor={titleId} className="text-xs text-zinc-500 dark:text-zinc-400 mb-1 block">事件名称 *</label>
             <input
               type="text"
+              id={titleId}
+              required
               value={form.title}
               onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
               placeholder="例如：NeurIPS 投稿截止"
@@ -116,28 +142,30 @@ export default function CountdownList() {
             />
           </div>
           <div>
-            <label className="text-xs text-zinc-500 dark:text-zinc-400 mb-1 block">日期 *</label>
+            <label htmlFor={dateId} className="text-xs text-zinc-500 dark:text-zinc-400 mb-1 block">日期 *</label>
             <input
               type="date"
+              id={dateId}
+              required
               value={form.date}
               onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
               className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-claude-400/40 text-zinc-800 dark:text-zinc-100"
             />
           </div>
           <div className="flex gap-2 pt-1">
-            <Button variant="secondary" className="flex-1 justify-center" onClick={() => setModalOpen(false)}>
+            <Button type="button" variant="secondary" className="flex-1 justify-center" onClick={() => setModalOpen(false)}>
               取消
             </Button>
             <Button
               variant="primary"
               className="flex-1 justify-center"
-              onClick={handleAdd}
+              type="submit"
               disabled={!form.title.trim() || !form.date}
             >
-              添加
+              {editingId === null ? '添加' : '保存'}
             </Button>
           </div>
-        </div>
+        </form>
       </Modal>
     </>
   )

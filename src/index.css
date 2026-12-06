@@ -107,3 +107,7 @@
 @media (max-width: 767px) {
   main [id] { scroll-margin-top: 3.5rem; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}

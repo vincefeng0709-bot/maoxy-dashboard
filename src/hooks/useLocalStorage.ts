@@ -1,56 +1,51 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
+import {
+  DATA_CHANGED_EVENT, LOCAL_UPDATED_AT_KEY, STORAGE_EVENT, readStoredValue, readTimestamp,
+} from '../lib/dashboardSnapshot'
 
-// 同 key 的多个 hook 实例之间保持同步
-const STORAGE_EVENT = 'dashboard-storage-change'
-// 任意数据变化的全局通知（供云同步防抖推送使用）
-export const DATA_CHANGED_EVENT = 'dashboard-data-changed'
-// 本地数据最后修改时间戳，用于和云端比较新旧
-export const LOCAL_UPDATED_AT_KEY = 'local-updated-at'
+export { DATA_CHANGED_EVENT, LOCAL_UPDATED_AT_KEY }
 
-export function useLocalStorage<T>(key: string, initialValue: T) {
+export function useLocalStorage<T>(key: string, initialValue: T, { sync = true } = {}) {
   const initialRef = useRef(initialValue)
-
-  const [storedValue, setStoredValue] = useState<T>(() => {
-    try {
-      const item = window.localStorage.getItem(key)
-      return item ? (JSON.parse(item) as T) : initialRef.current
-    } catch {
-      return initialRef.current
-    }
-  })
+  const [storedValue, setStoredValue] = useState<T>(() => readStoredValue(key, initialRef.current))
 
   useEffect(() => {
-    const handler = (e: Event) => {
-      if ((e as CustomEvent<{ key: string }>).detail?.key !== key) return
-      try {
-        const item = window.localStorage.getItem(key)
-        setStoredValue(item ? (JSON.parse(item) as T) : initialRef.current)
-      } catch {
-        // ignore
-      }
+    const refresh = () => setStoredValue(readStoredValue(key, initialRef.current))
+    const onLocalChange = (e: Event) => {
+      if ((e as CustomEvent<{ key: string }>).detail?.key === key) refresh()
     }
-    window.addEventListener(STORAGE_EVENT, handler)
-    return () => window.removeEventListener(STORAGE_EVENT, handler)
+    const onOtherTabChange = (e: StorageEvent) => {
+      if (e.storageArea === localStorage && (e.key === key || e.key === null)) refresh()
+    }
+    window.addEventListener(STORAGE_EVENT, onLocalChange)
+    window.addEventListener('storage', onOtherTabChange)
+    return () => {
+      window.removeEventListener(STORAGE_EVENT, onLocalChange)
+      window.removeEventListener('storage', onOtherTabChange)
+    }
   }, [key])
 
-  const setValue = useCallback(
-    (value: T | ((val: T) => T)) => {
-      try {
-        // 以 localStorage 为准读取当前值，保证多实例下函数式更新不丢数据
-        const raw = window.localStorage.getItem(key)
-        const prev = raw ? (JSON.parse(raw) as T) : initialRef.current
-        const next = value instanceof Function ? value(prev) : value
-        window.localStorage.setItem(key, JSON.stringify(next))
-        window.localStorage.setItem(LOCAL_UPDATED_AT_KEY, String(Date.now()))
-        setStoredValue(next)
-        window.dispatchEvent(new CustomEvent(STORAGE_EVENT, { detail: { key } }))
-        window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT, { detail: { key } }))
-      } catch {
-        // ignore write errors
+  const setValue = useCallback((value: T | ((val: T) => T)) => {
+    try {
+      // Read the newest value in case another component or browser tab updated the same key.
+      const next = value instanceof Function ? value(readStoredValue(key, initialRef.current)) : value
+      const bytes = JSON.stringify(next)
+      if (localStorage.getItem(key) === bytes) return
+      localStorage.setItem(key, bytes)
+      if (sync) {
+        try {
+          localStorage.setItem(LOCAL_UPDATED_AT_KEY, String(Math.max(Date.now(), readTimestamp() + 1)))
+        } catch {
+          // A full quota can prevent metadata writes even when data itself was saved.
+        }
       }
-    },
-    [key]
-  )
+      setStoredValue(next)
+      window.dispatchEvent(new CustomEvent(STORAGE_EVENT, { detail: { key } }))
+      if (sync) window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT, { detail: { key } }))
+    } catch {
+      // Keep the last saved value visible if browser storage is unavailable.
+    }
+  }, [key, sync])
 
   return [storedValue, setValue] as const
 }

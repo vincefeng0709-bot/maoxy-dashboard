@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, MotionConfig } from 'framer-motion'
-import { Settings as SettingsIcon, Menu, X } from 'lucide-react'
+import { Settings as SettingsIcon, Menu, X, Command, LayoutGrid, Link2, ListChecks } from 'lucide-react'
 import {
   Bot,
   Code2,
@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 
 import Sidebar, { MobileNavigation } from './components/layout/Sidebar'
+import QuickLauncher from './components/modules/QuickLauncher'
 import HeroSection from './components/modules/HeroSection'
 import SearchCenter from './components/modules/SearchCenter'
 import LinkGrid from './components/modules/LinkGrid'
@@ -42,6 +43,21 @@ import {
 } from './data/defaults'
 
 import type { Settings } from './types'
+
+const views = [
+  { id: 'all', label: '总览', icon: LayoutGrid },
+  { id: 'work', label: '专注', icon: ListChecks },
+  { id: 'links', label: '资源', icon: Link2 },
+] as const
+type View = typeof views[number]['id']
+
+function initialView(): View {
+  try {
+    const value = localStorage.getItem('dashboard-view')
+    if (value === 'work' || value === 'links') return value
+  } catch { /* storage unavailable */ }
+  return 'all'
+}
 
 const DEFAULT_SETTINGS: Settings = {
   userName: '毛心颖',
@@ -83,17 +99,13 @@ export default function App() {
 
   const syncQueue = useRef<Promise<void>>(Promise.resolve())
   const startedSync = useRef(false)
-  const runSync = useCallback((operation: () => Promise<SyncResult>) => {
+  const runSync = useCallback((operation: () => Promise<SyncResult>, action: 'push' | 'pull' = 'push') => {
     const job = syncQueue.current.then(async () => {
       setSyncState((s) => ({ ...s, status: 'syncing' }))
       const result = await operation()
-      if (result.ok && result.changed) {
-        window.location.reload()
-        return
-      }
       setSyncState((s) => ({
         status: result.ok ? 'ok' : 'error',
-        retry: operation === pullFromCloud ? 'pull' : 'push',
+        retry: action,
         error: result.error,
         lastSync: result.ok ? new Date() : s.lastSync,
       }))
@@ -104,7 +116,7 @@ export default function App() {
   useEffect(() => {
     if (startedSync.current) return
     startedSync.current = true
-    runSync(pullFromCloud)
+    runSync(pullFromCloud, 'pull')
   }, [runSync])
 
   useEffect(() => {
@@ -120,13 +132,30 @@ export default function App() {
     }
   }, [runSync])
 
-  const handlePush = () => runSync(pushToCloud)
-  const handlePull = () => runSync(pullFromCloud)
+  const handlePush = () => runSync(() => pushToCloud({ replaceRemote: true }))
+  const handlePull = () => runSync(() => pullFromCloud({ replaceLocal: true }), 'pull')
 
   const deleteCustomSection = (id: string, storageKey: string) => {
     setCustomSections((prev) => prev.filter((s) => s.id !== id))
     localStorage.removeItem(storageKey)
   }
+  const [view, setView] = useState<View>(initialView)
+  const [launcherOpen, setLauncherOpen] = useState(false)
+  const chooseView = (next: View) => {
+    setView(next)
+    try { localStorage.setItem('dashboard-view', next) } catch { /* storage unavailable */ }
+  }
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
+      if (document.querySelector('dialog[open]:not(#quick-launcher)')) return
+      event.preventDefault()
+      setLauncherOpen((open) => !open)
+    }
+    window.addEventListener('keydown', onShortcut)
+    return () => window.removeEventListener('keydown', onShortcut)
+  }, [])
+
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [activeSection, setActiveSection] = useState('hero')
@@ -149,10 +178,12 @@ export default function App() {
     )
     sections.forEach((s) => observer.observe(s))
     return () => observer.disconnect()
-  }, [settings.enabledModules, customSections])
+  }, [settings.enabledModules, customSections, view])
 
   // 旧版本存储的设置可能缺少新增的模块开关，用默认值补齐
   const em = { ...DEFAULT_SETTINGS.enabledModules, ...settings.enabledModules }
+  const workClass = view === 'links' ? 'hidden' : 'contents'
+  const resourcesClass = view === 'work' ? 'hidden' : 'contents'
   const wallpaper = settings.wallpaper ?? 'aurora'
 
   return (
@@ -163,6 +194,7 @@ export default function App() {
       {/* Sidebar */}
       <Sidebar
         enabledModules={em}
+        onNavigate={() => chooseView('all')}
         onSettingsOpen={() => setSettingsOpen(true)}
         activeSection={activeSection}
         syncStatus={syncState.status}
@@ -177,6 +209,7 @@ export default function App() {
         <div className="flex gap-2">
           <button
             onClick={() => setSettingsOpen(true)}
+            aria-label="打开设置"
             className="p-2 rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           >
             <SettingsIcon size={16} />
@@ -192,14 +225,14 @@ export default function App() {
           </button>
         </div>
       </header>
-      {mobileMenuOpen && <MobileNavigation enabledModules={em} onClose={() => setMobileMenuOpen(false)} />}
+      {mobileMenuOpen && <MobileNavigation enabledModules={em} onClose={() => setMobileMenuOpen(false)} onNavigate={() => chooseView('all')} />}
 
       {/* Main content */}
       <main
         ref={mainRef}
         className="md:pl-16 pt-14 md:pt-0 min-h-screen"
       >
-        <div className="max-w-5xl mx-auto px-4 md:px-6 lg:px-8 pb-20">
+        <div className="relative max-w-6xl mx-auto px-4 md:px-6 lg:px-8 pb-20">
 
           {/* Hero */}
           <div data-section="hero">
@@ -214,8 +247,33 @@ export default function App() {
               </div>
             )}
 
-            {/* 2-column grid for card modules */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <nav aria-label="工作台视图" className="inline-flex gap-1 rounded-xl border border-zinc-200 bg-white/90 dark:border-zinc-800 dark:bg-zinc-900 p-1 shadow-sm">
+                {views.map(({ id, label, icon: Icon }) => (
+                  <button key={id} type="button" aria-pressed={view === id} onClick={() => chooseView(id)}
+                    className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${view === id ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'}`}>
+                    <Icon size={15} />{label}
+                  </button>
+                ))}
+              </nav>
+              <button type="button" onClick={() => setLauncherOpen(true)}
+                className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-white/90 px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">
+                <Command size={15} /> 快速打开 <kbd className="hidden sm:inline text-xs text-zinc-500">Ctrl / ⌘ K</kbd>
+              </button>
+            </div>
+
+            <div className={workClass}>
+              {(em.todo || em.countdown) && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {em.todo && <div data-section="todo"><TodoModule /></div>}
+                  {em.countdown && <div data-section="countdown"><CountdownList /></div>}
+                </div>
+              )}
+            </div>
+
+            <div className={resourcesClass}>
+            {/* 快捷链接 */}
+            <div className={em.aiTools || em.devCenter || em.research || em.blog ? "grid grid-cols-1 lg:grid-cols-2 gap-4" : "hidden"}>
               {em.aiTools && (
                 <div data-section="ai">
                   <LinkGrid
@@ -291,65 +349,25 @@ export default function App() {
               <CustomSectionAddButton />
             </div>
 
-            {/* Pomodoro + Countdown row */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {em.pomodoro && (
-                <div data-section="pomodoro">
-                  <PomodoroTimer />
-                </div>
-              )}
-              {em.countdown && (
-                <div data-section="countdown">
-                  <CountdownList />
-                </div>
-              )}
             </div>
 
-            {/* Music + arXiv row */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {em.music && (
-                <div data-section="music">
-                  <MusicPlayer />
+            <div className={workClass}>
+              {(em.pomodoro || em.weather) && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {em.pomodoro && <div data-section="pomodoro"><PomodoroTimer /></div>}
+                  {em.weather && <div data-section="weather"><WeatherModule /></div>}
                 </div>
               )}
-              {em.arxiv && (
-                <div data-section="arxiv">
-                  <ArxivFeed />
-                </div>
-              )}
+              {em.notes && <div data-section="notes"><QuickNotes /></div>}
             </div>
 
-            {/* Todo + Weather row */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {em.todo && (
-                <div data-section="todo">
-                  <TodoModule />
-                </div>
-              )}
-              {em.weather && (
-                <div data-section="weather">
-                  <WeatherModule />
-                </div>
-              )}
-            </div>
-
-            {/* Notes */}
-            {em.notes && (
-              <div data-section="notes">
-                <QuickNotes />
-              </div>
-            )}
-
-            {/* GitHub + Reading row */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {em.github && (
-                <div data-section="github">
-                  <GitHubContrib />
-                </div>
-              )}
-              {em.reading && (
-                <div data-section="reading">
-                  <ReadingList />
+            <div className={resourcesClass}>
+              {(em.reading || em.arxiv || em.github || em.music) && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {em.reading && <div data-section="reading"><ReadingList /></div>}
+                  {em.arxiv && <div data-section="arxiv"><ArxivFeed /></div>}
+                  {em.github && <div data-section="github"><GitHubContrib /></div>}
+                  {em.music && <div data-section="music"><MusicPlayer /></div>}
                 </div>
               )}
             </div>
@@ -367,6 +385,14 @@ export default function App() {
           </motion.footer>
         </div>
       </main>
+
+      {launcherOpen && <QuickLauncher
+        enabledModules={em}
+        customSections={customSections}
+        onClose={() => setLauncherOpen(false)}
+        onNavigate={() => chooseView('all')}
+        onSettings={() => setSettingsOpen(true)}
+      />}
 
       {/* Settings panel */}
       <SettingsPanel

@@ -1,105 +1,28 @@
 # Maoxy Dashboard
 
-> 个人 AI 科研工作台 — 极简 · 高效 · 智能
+个人浏览器首页，集中管理常用网站、科研资料和日常任务。
 
-## 功能模块
+- **总览、专注、资源**：按使用场景切换；视图选择保存在当前设备。
+- **快速打开**：点击首页按钮，或按 Ctrl / ⌘ + K。输入名称、分类或网址，用方向键和 Enter 选择。
+- **专注工具**：待办支持编辑和状态筛选。番茄钟可以在刷新后恢复，倒计时会按本地日期更新。
+- **资料管理**：搜索和维护快捷链接，修改自定义分类，在阅读清单跟踪待读和已读。
+- **工作台模块**：多引擎搜索、Markdown 笔记、arXiv、天气、GitHub 贡献图、音乐和悬浮翻译。可在设置中开关。
+- **数据备份**：设置中可导出 JSON，或验证、确认后恢复新版和旧版备份。
 
-| 模块 | 功能 |
-|------|------|
-| 🕐 Hero 区域 | 欢迎语、实时时钟、当前日期 |
-| 🔍 搜索中心 | Google / 百度 / GitHub / Scholar / PubMed |
-| 🤖 AI 工具中心 | ChatGPT · Claude · Gemini · Grok · DeepSeek 等 |
-| 💻 开发中心 | GitHub · Vercel · Cloudflare · Netlify 等 |
-| 🔬 科研中心 | PubMed · arXiv · Overleaf · ResearchGate 等 |
-| ✍️ 博客中心 | GitHub Pages · Hexo · Cloudflare Pages |
-| ✅ 今日待办 | 任务增删改、进度条、localStorage 持久化 |
-| 📝 快速笔记 | Markdown 编辑 + 实时预览，自动保存 |
-| 📊 GitHub 贡献图 | 输入用户名展示贡献热力图 |
-| 🌤️ 天气 | 基于 Open-Meteo 免费 API，无需 key |
-| 📚 阅读清单 | 收藏论文 / 博客 / 视频，分类筛选 |
-| ⚙️ 设置中心 | 主题切换、模块开关、数据导入导出 |
+## 开发
 
-## 快速开始
-
-```bash
-# 安装依赖
-npm install
-
-# 本地开发
+```sh
+npm ci
 npm run dev
-
-# 构建生产版本
+npm test
 npm run build
-
-# 预览构建结果
 npm run preview
 ```
 
-## 部署到 GitHub Pages
+生产站点使用 [xinymao.cn](https://xinymao.cn/) 和 GitHub Pages。保留 Vite 根路径与 `public/CNAME`。`npm run deploy` 会先构建，再把 `dist` 发布到 `gh-pages`。
 
-### 方法一：gh-pages 自动部署
+## 数据与同步
 
-1. 在 `vite.config.ts` 中确认 `base` 与你的仓库名一致：
-   ```ts
-   base: '/maoxy-dashboard/',
-   ```
+工作台数据先写入浏览器存储。同步服务由独立 API 提供，同时承担 arXiv 代理。自动推送发现云端版本变化时会暂停，设置中可手动确认推送或拉取。文件恢复只覆盖备份内列出的数据项；手动推送会用本机快照替换云端副本。番茄钟运行状态和当前视图保存在本机。
 
-2. 在 `package.json` 的 `deploy` 脚本中已配置好，执行：
-   ```bash
-   npm run deploy
-   ```
-
-### 方法二：GitHub Actions 自动部署
-
-在仓库根目录创建 `.github/workflows/deploy.yml`：
-
-```yaml
-name: Deploy to GitHub Pages
-
-on:
-  push:
-    branches: [main]
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-      - run: npm ci
-      - run: npm run build
-      - uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./dist
-```
-
-然后在仓库 Settings → Pages 中选择 `gh-pages` 分支。
-
-## 技术栈
-
-- **React 18** + **TypeScript**
-- **Vite 5** — 极速构建
-- **TailwindCSS 3** — 原子化样式
-- **Framer Motion** — 流畅动效
-- **Lucide React** — 精致图标
-- **React Markdown** — Markdown 渲染
-- **Open-Meteo API** — 免费天气数据（无需 API Key）
-
-## 数据存储
-
-所有数据均存储在浏览器 `localStorage`，无需后端。支持 JSON 导出/导入备份。
-
-## 设计理念
-
-- **毛玻璃 (Glassmorphism)** — `backdrop-blur` + 半透明背景
-- **深色/浅色模式** — 跟随系统偏好，支持手动切换
-- **自然动效** — Framer Motion 弹簧动画
-- **极简主义** — 信息密度适中，无多余装饰
-
-## License
-
-MIT
+本地页面默认沿用生产 API 配置。测试写入、备份恢复或冲突时应拦截请求并使用模拟数据。详情见 [2026-12-06 交付记录](docs/RELEASE_2026-12-06.md)。

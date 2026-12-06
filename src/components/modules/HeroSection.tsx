@@ -1,6 +1,4 @@
-import { motion } from 'framer-motion'
 import { useTime } from '../../hooks/useTime'
-import { DUR, EASE_OUT } from '../../lib/motion'
 import { getGreeting, formatDate, formatTime } from '../../utils'
 
 interface Props {
@@ -12,28 +10,19 @@ export default function HeroSection({ userName }: Props) {
   const greeting = getGreeting(now.getHours())
 
   return (
-    <section id="hero" className="px-6 pt-10 pb-6">
-      {/* 时钟是打开页面第一眼要读的内容，不做入场动画 */}
+    <section id="hero" className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 px-1 pb-5 pt-7 sm:pt-10">
       <div>
-        <div className="flex flex-col">
-          <p className="flex items-center gap-2 font-mono text-xs tracking-widest text-claude-600 dark:text-claude-400">
-            <span className="w-1.5 h-1.5 rounded-full bg-claude-500" />
-            {formatDate(now)}
-          </p>
-          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 mt-3">
-            {greeting}，{userName} 👋
-          </h1>
-          <motion.p
-            key={formatTime(now).slice(0, 5)}
-            initial={{ opacity: 0.7 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: DUR.fast, ease: EASE_OUT }}
-            className="font-mono text-5xl md:text-6xl font-bold tracking-tight tabular-nums text-zinc-900 dark:text-zinc-50 mt-4"
-          >
-            {formatTime(now)}
-          </motion.p>
-        </div>
+        <p className="flex items-center gap-2 text-xs font-medium text-claude-700 dark:text-claude-300">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-claude-500" />
+          {formatDate(now)}
+        </p>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-4xl">
+          {greeting}，{userName}
+        </h1>
       </div>
+      <time dateTime={now.toISOString()} className="font-mono text-3xl font-medium tabular-nums tracking-tight text-zinc-700 dark:text-zinc-200 sm:text-5xl">
+        {formatTime(now)}
+      </time>
     </section>
   )
 }

@@ -1,7 +1,6 @@
-import { motion, AnimatePresence } from 'framer-motion'
-import { X } from 'lucide-react'
+import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
-import { DUR, EASE_OUT } from '../../lib/motion'
+import { X } from 'lucide-react'
 
 interface Props {
   isOpen: boolean
@@ -11,40 +10,35 @@ interface Props {
 }
 
 export default function Modal({ isOpen, onClose, title, children }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+
+  useEffect(() => {
+    if (!isOpen) return
+    const element = dialog.current
+    const previous = document.activeElement
+    element?.showModal()
+    return () => {
+      element?.close()
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true })
+    }
+  }, [isOpen])
+
+  if (!isOpen) return null
+
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: DUR.fast, ease: EASE_OUT } }}
-            transition={{ duration: DUR.base, ease: EASE_OUT }}
-            onClick={onClose}
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10, transition: { duration: DUR.fast, ease: EASE_OUT } }}
-            transition={{ duration: DUR.base, ease: EASE_OUT }}
-            className="relative z-10 w-full max-w-md rounded-2xl border border-white/20 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-2xl shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 px-6 py-4">
-              <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                {title}
-              </h3>
-              <button
-                onClick={onClose}
-                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="p-6">{children}</div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+    <dialog ref={dialog} aria-labelledby={titleId}
+      onCancel={(event) => { event.preventDefault(); onClose() }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
+      className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[85dvh] rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/45 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
+      <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
+        <h3 id={titleId} className="text-base font-semibold">{title}</h3>
+        <button type="button" onClick={onClose} aria-label="关闭弹窗"
+          className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          <X size={16} />
+        </button>
+      </div>
+      <div className="p-5">{children}</div>
+    </dialog>
   )
 }

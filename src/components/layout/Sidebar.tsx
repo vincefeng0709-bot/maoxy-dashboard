@@ -52,8 +52,7 @@ const moduleKeys: Record<string, keyof DashboardSettings['enabledModules']> = {
   todo: 'todo', notes: 'notes', github: 'github', weather: 'weather', reading: 'reading',
 }
 
-function useNavigation(enabledModules: DashboardSettings['enabledModules']) {
-  const [customSections] = useCustomSections()
+export function getNavigation(enabledModules: DashboardSettings['enabledModules'], customSections: ReturnType<typeof useCustomSections>[0]) {
   return [
     ...navItems.filter(({ id }) => id === 'hero' || enabledModules[moduleKeys[id]] !== false),
     ...customSections.map((s) => ({
@@ -65,16 +64,23 @@ function useNavigation(enabledModules: DashboardSettings['enabledModules']) {
   ]
 }
 
-export function MobileNavigation({ enabledModules, onClose }: {
+export function MobileNavigation({ enabledModules, onClose, onNavigate }: {
   enabledModules: DashboardSettings['enabledModules']
   onClose: () => void
+  onNavigate: () => void
 }) {
-  const items = useNavigation(enabledModules)
+  const [customSections] = useCustomSections()
+  const items = getNavigation(enabledModules, customSections)
   return (
     <nav id="mobile-navigation" aria-label="模块导航"
       className="md:hidden fixed top-14 inset-x-0 z-30 max-h-[70vh] overflow-auto bg-white dark:bg-zinc-900 shadow-lg p-3 grid grid-cols-2 gap-1">
       {items.map(({ id, label, icon: Icon, anchor }) => (
-        <a key={id} href={anchor} onClick={onClose}
+        <a key={id} href={anchor} onClick={(event) => {
+          event.preventDefault()
+          onNavigate()
+          onClose()
+          requestAnimationFrame(() => document.getElementById(anchor.slice(1))?.scrollIntoView())
+        }}
           className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800">
           <Icon size={15} aria-hidden="true" />
           <span className="truncate">{label}</span>
@@ -86,6 +92,7 @@ export function MobileNavigation({ enabledModules, onClose }: {
 
 interface Props {
   enabledModules: DashboardSettings['enabledModules']
+  onNavigate: () => void
   onSettingsOpen: () => void
   activeSection?: string
   syncStatus?: 'idle' | 'syncing' | 'ok' | 'error'
@@ -106,12 +113,13 @@ const syncDotLabel: Record<string, string> = {
   error: '同步失败',
 }
 
-export default function Sidebar({ onSettingsOpen, activeSection, syncStatus = 'idle', lastSync, enabledModules }: Props) {
-  const items = useNavigation(enabledModules)
+export default function Sidebar({ onSettingsOpen, activeSection, syncStatus = 'idle', lastSync, enabledModules, onNavigate }: Props) {
+  const [customSections] = useCustomSections()
+  const items = getNavigation(enabledModules, customSections)
 
   const scrollTo = (anchor: string) => {
-    const el = document.getElementById(anchor.slice(1))
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    onNavigate()
+    requestAnimationFrame(() => document.getElementById(anchor.slice(1))?.scrollIntoView())
   }
 
   return (

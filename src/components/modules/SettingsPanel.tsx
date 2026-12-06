@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Settings,
@@ -15,7 +15,10 @@ import {
   X,
 } from 'lucide-react'
 import Button from '../ui/Button'
-import { collectLocalData } from '../../hooks/useCloudSync'
+import {
+  applySnapshot, createBackup, notifySnapshotChanges, parseBackup, readTimestamp, SnapshotError,
+} from '../../lib/dashboardSnapshot'
+import type { Snapshot } from '../../lib/dashboardSnapshot'
 import { exportJSON } from '../../utils'
 import { DUR, EASE_OUT } from '../../lib/motion'
 import type { Settings as SettingsType, ThemeMode } from '../../types'
@@ -66,6 +69,17 @@ export default function SettingsPanel({
   syncState = { status: 'idle' }, onPush, onPull,
 }: Props) {
   const [userName, setUserName] = useState(settings.userName)
+  const [pendingBackup, setPendingBackup] = useState<Snapshot | null>(null)
+  const [backupStatus, setBackupStatus] = useState<{ text: string; error?: boolean } | null>(null)
+  const [confirmSync, setConfirmSync] = useState<'push' | 'pull' | null>(null)
+
+  useEffect(() => setUserName(settings.userName), [settings.userName])
+  useEffect(() => {
+    if (!isOpen) {
+      setPendingBackup(null)
+      setConfirmSync(null)
+    }
+  }, [isOpen])
 
   const updateModule = (key: string, value: boolean) => {
     onUpdate({
@@ -74,37 +88,51 @@ export default function SettingsPanel({
     })
   }
 
+  const showBackupError = (error: unknown) => {
+    setBackupStatus({
+      error: true,
+      text: error instanceof SnapshotError ? error.message : '无法读取或保存工作台备份。',
+    })
+  }
+
   const handleExport = () => {
-    const { 'dashboard-settings': storedSettings, ...data } = collectLocalData()
-    data.settings = storedSettings ?? settings
-    exportJSON(data, `maoxy-dashboard-backup-${new Date().toISOString().slice(0, 10)}.json`)
+    try {
+      exportJSON(createBackup(settings), `maoxy-dashboard-backup-${new Date().toISOString().slice(0, 10)}.json`)
+      setBackupStatus({ text: '已导出工作台数据。' })
+    } catch (error) {
+      showBackupError(error)
+    }
   }
 
   const handleImport = () => {
+    setPendingBackup(null)
+    setBackupStatus(null)
     const input = document.createElement('input')
     input.type = 'file'
-    input.accept = '.json'
-    input.onchange = (e) => {
-      const file = (e.target as HTMLInputElement).files?.[0]
+    input.accept = '.json,application/json'
+    input.onchange = async () => {
+      const file = input.files?.[0]
       if (!file) return
-      const reader = new FileReader()
-      reader.onload = (ev) => {
-        try {
-          const data = JSON.parse(ev.target?.result as string) as Record<string, unknown>
-          if (data.settings) onUpdate(data.settings as SettingsType)
-          Object.entries(data).forEach(([k, v]) => {
-            if (k !== 'settings') localStorage.setItem(k, JSON.stringify(v))
-          })
-          // 标记本地为最新，防止刷新后被云端旧数据覆盖
-          localStorage.setItem('local-updated-at', String(Date.now()))
-          window.location.reload()
-        } catch {
-          alert('导入失败：JSON 格式错误')
-        }
+      try {
+        if (file.size > 10 * 1024 * 1024) throw new SnapshotError('备份文件不能超过 10 MB。')
+        setPendingBackup(parseBackup(await file.text()))
+      } catch (error) {
+        showBackupError(error)
       }
-      reader.readAsText(file)
     }
     input.click()
+  }
+
+  const restoreBackup = () => {
+    if (!pendingBackup) return
+    try {
+      const keys = applySnapshot(pendingBackup, Math.max(Date.now(), readTimestamp() + 1))
+      notifySnapshotChanges(keys, true)
+      setPendingBackup(null)
+      setBackupStatus({ text: keys.length ? '已恢复工作台数据。' : '本地数据与备份一致。' })
+    } catch (error) {
+      showBackupError(error)
+    }
   }
 
   return (
@@ -134,6 +162,7 @@ export default function SettingsPanel({
               </div>
               <button
                 onClick={onClose}
+                aria-label="关闭设置"
                 className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
               >
                 <X size={16} />
@@ -276,7 +305,7 @@ export default function SettingsPanel({
                 <div className="flex gap-2">
                   <Button
                     variant="primary"
-                    onClick={onPush}
+                    onClick={() => setConfirmSync('push')}
                     disabled={syncState.status === 'syncing'}
                     className="flex-1 justify-center"
                   >
@@ -285,7 +314,7 @@ export default function SettingsPanel({
                   </Button>
                   <Button
                     variant="secondary"
-                    onClick={onPull}
+                    onClick={() => setConfirmSync('pull')}
                     disabled={syncState.status === 'syncing'}
                     className="flex-1 justify-center"
                   >
@@ -293,13 +322,32 @@ export default function SettingsPanel({
                     从云端拉取
                   </Button>
                 </div>
+                {confirmSync && (
+                  <div className="mt-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-700">
+                    <p className="mb-2 text-xs text-zinc-600 dark:text-zinc-300">
+                      {confirmSync === 'pull'
+                        ? '云端数据将替换本机对应的数据项。若有尚未同步的修改，请先导出备份。'
+                        : '本机数据将替换云端备份。如果其他设备上有较新的数据，请先检查。'}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" onClick={() => setConfirmSync(null)}>取消</Button>
+                      <Button size="sm" variant="primary" onClick={() => {
+                        setConfirmSync(null)
+                        if (confirmSync === 'pull') onPull?.()
+                        else onPush?.()
+                      }} disabled={syncState.status === 'syncing'}>
+                        {confirmSync === 'pull' ? '确认拉取' : '确认推送'}
+                      </Button>
+                    </div>
+                  </div>
+                )}
                 {syncState.status === 'error' && (
                   <div className="mt-2 rounded-xl bg-red-50 dark:bg-red-900/20 px-3 py-2">
                     <p className="text-xs text-red-600 dark:text-red-400">
                       同步失败：{syncState.error ?? '未知错误'}
                     </p>
                     <button
-                      onClick={syncState.retry === 'pull' ? onPull : onPush}
+                      onClick={() => setConfirmSync(syncState.retry === 'pull' ? 'pull' : 'push')}
                       className="text-xs font-medium text-red-600 dark:text-red-400 underline underline-offset-2 mt-1"
                     >
                       重试
@@ -334,8 +382,25 @@ export default function SettingsPanel({
                     导入 JSON
                   </Button>
                 </div>
-                <p className="text-xs text-zinc-400 dark:text-zinc-600 mt-2">
-                  导出包含所有待办、笔记、链接等数据
+                {pendingBackup && (
+                  <div className="mt-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-700">
+                    <p className="mb-2 text-xs text-zinc-600 dark:text-zinc-300">
+                      备份已通过检查，共有 {Object.keys(pendingBackup).length} 项。恢复会替换对应的本地数据，并加入自动同步。
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" onClick={() => setPendingBackup(null)}>取消</Button>
+                      <Button size="sm" variant="primary" onClick={restoreBackup}>确认恢复</Button>
+                    </div>
+                  </div>
+                )}
+                {backupStatus && (
+                  <p role={backupStatus.error ? 'alert' : 'status'}
+                    className={`mt-2 text-xs ${backupStatus.error ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                    {backupStatus.text}
+                  </p>
+                )}
+                <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                  导出所有可同步数据，兼容导入旧版 JSON 备份。
                 </p>
               </section>
             </div>

@@ -1,39 +1,39 @@
-import { useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Pencil, Trash2, ExternalLink, Globe } from 'lucide-react'
+import { useId, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Plus, Pencil, Trash2, ExternalLink, Globe, Search, SlidersHorizontal, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import GlassCard from '../ui/GlassCard'
 import Modal from '../ui/Modal'
 import Button from '../ui/Button'
+import { CustomSectionEditor } from './CustomSectionManager'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
+import { normalizeWebUrl } from '../../lib/collectionUrls'
 import { generateId } from '../../utils'
-import { DUR, EASE_OUT } from '../../lib/motion'
 import type { LinkItem } from '../../types'
 
-function getDomain(url: string): string {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return url
-  }
-}
+const inputClass = 'w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-800 outline-none focus:ring-2 focus:ring-claude-400/40 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100'
+const actionClass = 'grid min-h-9 min-w-9 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+const emptyForm = { name: '', url: '', emoji: '' }
 
-function SiteIcon({ url, emoji }: { url: string; emoji?: string }) {
+function SiteIcon({ url, emoji }: { url: string | null; emoji?: string }) {
   const [failed, setFailed] = useState(false)
-
+  const domain = url ? new URL(url).hostname : ''
+  const publicDomain = domain.includes('.') && !/^\d+\.\d+\.\d+\.\d+$/.test(domain)
   return (
-    <span className="w-6 h-6 rounded-md bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center flex-shrink-0">
+    <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-md bg-zinc-100 dark:bg-zinc-800">
       {emoji ? (
         <span className="text-sm leading-none">{emoji}</span>
-      ) : failed ? (
+      ) : !publicDomain || failed ? (
         <Globe size={13} className="text-zinc-400" />
       ) : (
         <img
-          src={`https://www.google.com/s2/favicons?domain=${getDomain(url)}&sz=32`}
+          src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32`}
           alt=""
           width={16}
           height={16}
-          className="w-4 h-4 rounded-sm object-contain"
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className="size-4 rounded-sm object-contain"
           onError={() => setFailed(true)}
         />
       )}
@@ -50,63 +50,54 @@ interface Props {
   onDeleteSection?: () => void
 }
 
-type ConfirmTarget =
-  | { type: 'section' }
-  | { type: 'link'; id: string; name: string }
-  | null
+type ConfirmTarget = { type: 'section' } | { type: 'link'; id: string; name: string }
 
 export default function LinkGrid({ id, title, icon: Icon, storageKey, defaults, onDeleteSection }: Props) {
   const [links, setLinks] = useLocalStorage<LinkItem[]>(storageKey, defaults)
+  const [query, setQuery] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [manage, setManage] = useState(false)
+  const [sectionEditorOpen, setSectionEditorOpen] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<LinkItem | null>(null)
-  const [form, setForm] = useState({ name: '', url: '', emoji: '' })
+  const [form, setForm] = useState(emptyForm)
   const [formError, setFormError] = useState('')
-  const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget>(null)
+  const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(null)
+  const formId = useId()
+  const filter = query.trim().toLocaleLowerCase()
+  const visibleLinks = filter
+    ? links.filter((link) => link.name.toLocaleLowerCase().includes(filter) || link.url.toLocaleLowerCase().includes(filter))
+    : links
+  const sectionId = onDeleteSection && id.startsWith('custom-') ? id.slice('custom-'.length) : undefined
 
-  const openAdd = () => {
-    setEditTarget(null)
-    setForm({ name: '', url: '', emoji: '' })
-    setFormError('')
-    setModalOpen(true)
-  }
-
-  const openEdit = (item: LinkItem) => {
+  const openEditor = (item: LinkItem | null) => {
     setEditTarget(item)
-    setForm({ name: item.name, url: item.url, emoji: item.emoji ?? '' })
+    setForm(item ? { name: item.name, url: item.url, emoji: item.emoji ?? '' } : emptyForm)
     setFormError('')
     setModalOpen(true)
   }
 
-  const handleSave = () => {
-    if (!form.name.trim() || !form.url.trim()) return
-    const raw = form.url.trim()
-    const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
-    try {
-      const parsed = new URL(url)
-      if (!parsed.hostname.includes('.') && parsed.hostname !== 'localhost') {
-        throw new Error('invalid')
-      }
-    } catch {
-      setFormError('URL 格式不正确，请检查后重试')
+  const handleSave = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const name = form.name.trim()
+    const url = normalizeWebUrl(form.url)
+    if (!name) return
+    if (!url) {
+      setFormError('请输入有效的网址，例如 https://example.com。')
       return
     }
-    if (links.some((l) => l.url === url && l.id !== editTarget?.id)) {
-      setFormError('该链接已存在于此分类中')
+    const originalUrl = editTarget && normalizeWebUrl(editTarget.url)
+    if (originalUrl !== url && links.some((link) => normalizeWebUrl(link.url) === url)) {
+      setFormError('该链接已存在于此分类。')
       return
     }
+    const next = { name, url, emoji: form.emoji.trim() }
     if (editTarget) {
-      setLinks((prev) =>
-        prev.map((l) =>
-          l.id === editTarget.id
-            ? { ...l, name: form.name, url, emoji: form.emoji }
-            : l
-        )
-      )
+      setLinks((prev) => prev.map((link) => link.id === editTarget.id ? { ...link, ...next } : link))
     } else {
-      setLinks((prev) => [
-        ...prev,
-        { id: generateId(), name: form.name, url, emoji: form.emoji },
-      ])
+      const newItem = { id: generateId(), ...next }
+      setLinks((prev) => [...prev, newItem])
+      setQuery('')
     }
     setModalOpen(false)
   }
@@ -116,186 +107,138 @@ export default function LinkGrid({ id, title, icon: Icon, storageKey, defaults, 
     if (confirmTarget.type === 'section') {
       onDeleteSection?.()
     } else {
-      setLinks((prev) => prev.filter((l) => l.id !== confirmTarget.id))
+      setLinks((prev) => prev.filter((link) => link.id !== confirmTarget.id))
     }
     setConfirmTarget(null)
   }
 
+  const toggleSearch = () => {
+    if (searchOpen) setQuery('')
+    setSearchOpen(!searchOpen)
+  }
+
   return (
     <>
-      <GlassCard id={id} className="p-4 md:p-5 group/card">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <Icon size={15} className="text-zinc-400" />
-            <h2 className="text-[13px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-              {title}
-            </h2>
+      <GlassCard id={id} className="p-4 md:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <Icon size={16} className="shrink-0 text-zinc-400" aria-hidden="true" />
+            <h2 className="break-all text-sm font-semibold text-zinc-800 dark:text-zinc-200">{title}</h2>
+            {links.length > 0 && <span className="text-xs tabular-nums text-zinc-500 dark:text-zinc-400">{links.length}</span>}
           </div>
-          <div className="flex items-center gap-0.5">
-            {onDeleteSection && (
-              <button
-                onClick={() => setConfirmTarget({ type: 'section' })}
-                title="删除分类"
-                className="rounded-lg p-1.5 text-zinc-300 dark:text-zinc-600 opacity-0 group-hover/card:opacity-100 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-[opacity,color,background-color]"
-              >
-                <Trash2 size={13} />
+          <div className="flex shrink-0 items-center gap-0.5">
+            {links.length > 0 && (
+              <button type="button" onClick={toggleSearch} title="筛选链接" aria-label={`筛选${title}的链接`} aria-expanded={searchOpen} className={actionClass}>
+                {searchOpen ? <X size={15} aria-hidden="true" /> : <Search size={15} aria-hidden="true" />}
               </button>
             )}
-            <Button variant="ghost" size="sm" onClick={openAdd}>
-              <Plus size={13} />
+            {(links.length > 0 || sectionId) && (
+              <button type="button" onClick={() => setManage(!manage)} title={manage ? '完成管理' : '管理链接'} aria-label={`管理${title}`} aria-pressed={manage}
+                className={`${actionClass} ${manage ? 'bg-zinc-100 dark:bg-zinc-800' : ''}`}>
+                <SlidersHorizontal size={15} aria-hidden="true" />
+              </button>
+            )}
+            <Button type="button" variant="ghost" size="sm" onClick={() => openEditor(null)} className="min-h-9">
+              <Plus size={14} aria-hidden="true" />
               添加
             </Button>
           </div>
         </div>
 
-        {links.length === 0 ? (
-          <div className="py-6 text-center text-xs text-zinc-300 dark:text-zinc-600">
-            暂无链接，点击右上角「添加」
+        {searchOpen && (
+          <input type="search" aria-label={`筛选${title}的链接`} value={query} onChange={(event) => setQuery(event.target.value)}
+            autoFocus placeholder="按名称或网址筛选" className={`${inputClass} mb-3`} />
+        )}
+
+        {manage && sectionId && (
+          <div className="mb-3 flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setSectionEditorOpen(true)}><Pencil size={13} aria-hidden="true" />编辑分类</Button>
+            <Button type="button" variant="danger" size="sm" onClick={() => setConfirmTarget({ type: 'section' })}><Trash2 size={13} aria-hidden="true" />删除分类</Button>
           </div>
+        )}
+
+        {visibleLinks.length === 0 ? (
+          <p className="py-5 text-center text-xs text-zinc-500 dark:text-zinc-400">
+            {filter ? '没有匹配的链接' : '暂无链接'}
+          </p>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            <AnimatePresence mode="popLayout">
-              {links.map((link) => (
-                <motion.div
-                  key={link.id}
-                  layout
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ duration: DUR.fast, ease: EASE_OUT }}
-                  className="group relative"
-                >
-                  <a
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 rounded-xl px-2.5 py-2 bg-zinc-50 dark:bg-zinc-800/60 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-transparent hover:border-zinc-200 dark:hover:border-zinc-700 active:scale-[0.98] transition-[background-color,border-color,transform] duration-fast group/link"
-                  >
-                    <SiteIcon url={link.url} emoji={link.emoji} />
-                    <span className="text-sm font-medium text-zinc-700 dark:text-zinc-200 truncate flex-1">
-                      {link.name}
-                    </span>
-                    <ExternalLink
-                      size={11}
-                      className="text-transparent group-hover/link:text-zinc-400 flex-shrink-0 transition-colors"
-                    />
-                  </a>
-                  {/* edit/delete overlay */}
-                  <div className="absolute top-1 right-1 flex gap-0.5 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity duration-fast">
-                    <button
-                      onClick={(e) => { e.preventDefault(); openEdit(link) }}
-                      className="rounded-md p-1 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 shadow-sm text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
-                    >
-                      <Pencil size={10} />
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.preventDefault()
-                        setConfirmTarget({ type: 'link', id: link.id, name: link.name })
-                      }}
-                      className="rounded-md p-1 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 shadow-sm text-zinc-400 hover:text-red-500 transition-colors"
-                    >
-                      <Trash2 size={10} />
-                    </button>
-                  </div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </div>
+          <ul className={`grid gap-2 ${manage ? 'grid-cols-1' : 'grid-cols-2 xl:grid-cols-3'}`}>
+            {visibleLinks.map((link) => {
+              const url = normalizeWebUrl(link.url)
+              const content = (
+                <>
+                  <SiteIcon key={link.url} url={url} emoji={link.emoji} />
+                  <span className="min-w-0 flex-1 truncate">{link.name}</span>
+                  {url && <ExternalLink size={12} aria-hidden="true" className="shrink-0 text-zinc-400" />}
+                </>
+              )
+              const tileClass = 'flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-transparent bg-zinc-50 px-2.5 py-2 text-sm font-medium text-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-200'
+              return (
+                <li key={link.id} className="flex min-w-0 items-center gap-1">
+                  {url ? (
+                    <a href={url} target="_blank" rel="noopener noreferrer" title={link.name}
+                      className={`${tileClass} transition-colors hover:border-zinc-200 hover:bg-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800`}>
+                      {content}
+                    </a>
+                  ) : (
+                    <span title="此网址无效，请编辑链接" className={`${tileClass} opacity-70`}>{content}</span>
+                  )}
+                  {manage && (
+                    <>
+                      <button type="button" onClick={() => openEditor(link)} title="编辑链接" aria-label={`编辑 ${link.name}`} className={actionClass}><Pencil size={14} aria-hidden="true" /></button>
+                      <button type="button" onClick={() => setConfirmTarget({ type: 'link', id: link.id, name: link.name })}
+                        title="删除链接" aria-label={`删除 ${link.name}`} className={`${actionClass} hover:text-red-600`}><Trash2 size={14} aria-hidden="true" /></button>
+                    </>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
         )}
       </GlassCard>
 
-      {/* 添加/编辑链接 */}
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editTarget ? '编辑链接' : '添加链接'}
-      >
-        <div className="flex flex-col gap-3">
+      {sectionEditorOpen && sectionId && <CustomSectionEditor id={sectionId} onClose={() => setSectionEditorOpen(false)} />}
+
+      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editTarget ? '编辑链接' : '添加链接'}>
+        <form onSubmit={handleSave} className="flex flex-col gap-3">
           <div className="flex gap-2">
-            <div className="w-20">
-              <label className="text-xs text-zinc-500 dark:text-zinc-400 mb-1 block">Emoji</label>
-              <input
-                type="text"
-                value={form.emoji}
-                onChange={(e) => setForm((f) => ({ ...f, emoji: e.target.value }))}
-                placeholder="留空用官方图标"
-                maxLength={4}
-                className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-center outline-none focus:ring-2 focus:ring-claude-400/40"
-              />
-            </div>
-            <div className="flex-1">
-              <label className="text-xs text-zinc-500 dark:text-zinc-400 mb-1 block">名称 *</label>
-              <input
-                type="text"
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                placeholder="网站名称"
-                className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-claude-400/40 text-zinc-800 dark:text-zinc-100"
-              />
-            </div>
+            <label className="w-24 text-xs text-zinc-600 dark:text-zinc-300">
+              图标（可选）
+              <input value={form.emoji} onChange={(event) => setForm((prev) => ({ ...prev, emoji: event.target.value }))}
+                maxLength={16} placeholder="Emoji" className={`${inputClass} mt-1`} />
+            </label>
+            <label className="min-w-0 flex-1 text-xs text-zinc-600 dark:text-zinc-300">
+              名称
+              <input autoFocus required value={form.name} onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
+                placeholder="网站名称" className={`${inputClass} mt-1`} />
+            </label>
           </div>
-          <div>
-            <label className="text-xs text-zinc-500 dark:text-zinc-400 mb-1 block">URL *</label>
-            <input
-              type="url"
-              value={form.url}
-              onChange={(e) => { setForm((f) => ({ ...f, url: e.target.value })); setFormError('') }}
-              placeholder="https://example.com"
-              className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-claude-400/40 text-zinc-800 dark:text-zinc-100"
-            />
+          <label className="text-xs text-zinc-600 dark:text-zinc-300">
+            网址
+            <input type="text" inputMode="url" autoCapitalize="off" spellCheck={false} required value={form.url}
+              onChange={(event) => { setForm((prev) => ({ ...prev, url: event.target.value })); setFormError('') }}
+              aria-invalid={Boolean(formError)} aria-describedby={formError ? `${formId}-error` : undefined}
+              placeholder="example.com" className={`${inputClass} mt-1`} />
+          </label>
+          {formError && <p id={`${formId}-error`} role="alert" className="text-xs text-red-600 dark:text-red-400">{formError}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" onClick={() => setModalOpen(false)}>取消</Button>
+            <Button type="submit" variant="primary" disabled={!form.name.trim() || !form.url.trim()}>保存</Button>
           </div>
-          {formError && (
-            <p className="text-xs text-red-500">{formError}</p>
-          )}
-          <div className="flex gap-2 pt-1">
-            <Button
-              variant="secondary"
-              className="flex-1 justify-center"
-              onClick={() => setModalOpen(false)}
-            >
-              取消
-            </Button>
-            <Button
-              variant="primary"
-              className="flex-1 justify-center"
-              onClick={handleSave}
-              disabled={!form.name.trim() || !form.url.trim()}
-            >
-              保存
-            </Button>
-          </div>
-        </div>
+        </form>
       </Modal>
 
-      {/* 删除确认 */}
-      <Modal
-        isOpen={confirmTarget !== null}
-        onClose={() => setConfirmTarget(null)}
-        title={confirmTarget?.type === 'section' ? '删除分类' : '删除链接'}
-      >
+      <Modal isOpen={confirmTarget !== null} onClose={() => setConfirmTarget(null)}
+        title={confirmTarget?.type === 'section' ? '删除分类' : '删除链接'}>
         <div className="flex flex-col gap-4">
           <p className="text-sm text-zinc-600 dark:text-zinc-300">
             {confirmTarget?.type === 'section'
-              ? `确认删除「${title}」分类？其中的所有链接也会一并删除，此操作无法撤销。`
-              : `确认删除「${confirmTarget?.type === 'link' ? confirmTarget.name : ''}」？`}
+              ? `删除「${title}」及其中的所有链接？`
+              : `删除「${confirmTarget?.type === 'link' ? confirmTarget.name : ''}」？`}
           </p>
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              className="flex-1 justify-center"
-              onClick={() => setConfirmTarget(null)}
-            >
-              取消
-            </Button>
-            <Button
-              variant="danger"
-              className="flex-1 justify-center"
-              onClick={handleConfirm}
-            >
-              <Trash2 size={13} />
-              删除
-            </Button>
+          <div className="flex justify-end gap-2">
+            <Button type="button" onClick={() => setConfirmTarget(null)}>取消</Button>
+            <Button type="button" variant="danger" onClick={handleConfirm}>删除</Button>
           </div>
         </div>
       </Modal>

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import type { FormEvent } from 'react'
 import {
   Plus,
   FolderOpen, Star, Heart, Bookmark, Globe,
@@ -13,24 +14,24 @@ import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { generateId } from '../../utils'
 import type { CustomSection } from '../../types'
 
-export const ICON_OPTIONS: { name: string; icon: LucideIcon }[] = [
-  { name: 'FolderOpen', icon: FolderOpen },
-  { name: 'Star', icon: Star },
-  { name: 'Heart', icon: Heart },
-  { name: 'Bookmark', icon: Bookmark },
-  { name: 'Globe', icon: Globe },
-  { name: 'Zap', icon: Zap },
-  { name: 'Coffee', icon: Coffee },
-  { name: 'Music', icon: Music },
-  { name: 'Gamepad2', icon: Gamepad2 },
-  { name: 'Briefcase', icon: Briefcase },
-  { name: 'GraduationCap', icon: GraduationCap },
-  { name: 'ShoppingCart', icon: ShoppingCart },
-  { name: 'Camera', icon: Camera },
-  { name: 'Palette', icon: Palette },
-  { name: 'Terminal', icon: Terminal },
-  { name: 'Database', icon: Database },
-  { name: 'Layers', icon: Layers },
+const ICON_OPTIONS: { name: string; label: string; icon: LucideIcon }[] = [
+  { name: 'FolderOpen', label: '文件夹', icon: FolderOpen },
+  { name: 'Star', label: '星标', icon: Star },
+  { name: 'Heart', label: '爱心', icon: Heart },
+  { name: 'Bookmark', label: '书签', icon: Bookmark },
+  { name: 'Globe', label: '地球', icon: Globe },
+  { name: 'Zap', label: '闪电', icon: Zap },
+  { name: 'Coffee', label: '咖啡', icon: Coffee },
+  { name: 'Music', label: '音乐', icon: Music },
+  { name: 'Gamepad2', label: '游戏', icon: Gamepad2 },
+  { name: 'Briefcase', label: '公文包', icon: Briefcase },
+  { name: 'GraduationCap', label: '学士帽', icon: GraduationCap },
+  { name: 'ShoppingCart', label: '购物车', icon: ShoppingCart },
+  { name: 'Camera', label: '相机', icon: Camera },
+  { name: 'Palette', label: '调色盘', icon: Palette },
+  { name: 'Terminal', label: '终端', icon: Terminal },
+  { name: 'Database', label: '数据库', icon: Database },
+  { name: 'Layers', label: '图层', icon: Layers },
 ]
 
 export function getIconComponent(name: string): LucideIcon {
@@ -41,102 +42,83 @@ export function useCustomSections() {
   return useLocalStorage<CustomSection[]>('custom-sections', [])
 }
 
-export default function CustomSectionAddButton() {
-  const [, setSections] = useCustomSections()
-  const [modalOpen, setModalOpen] = useState(false)
-  const [form, setForm] = useState({ title: '', iconName: 'FolderOpen' })
+export function CustomSectionEditor({ id, onClose }: { id?: string; onClose: () => void }) {
+  const [sections, setSections] = useCustomSections()
+  const section = sections.find((entry) => entry.id === id)
+  const inputId = useId()
+  const [title, setTitle] = useState(section?.title ?? '')
+  const [iconName, setIconName] = useState(section?.iconName ?? 'FolderOpen')
 
-  const addSection = () => {
-    if (!form.title.trim()) return
-    const id = generateId()
-    setSections((prev) => [
-      ...prev,
-      {
-        id,
-        title: form.title.trim(),
-        iconName: form.iconName,
-        storageKey: `custom-links-${id}`,
-        createdAt: new Date().toISOString(),
-      },
-    ])
-    setForm({ title: '', iconName: 'FolderOpen' })
-    setModalOpen(false)
+  const saveSection = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const name = title.trim()
+    if (!name) return
+    if (id) {
+      setSections((prev) => prev.map((entry) => entry.id === id ? { ...entry, title: name, iconName } : entry))
+    } else {
+      const newId = generateId()
+      setSections((prev) => [
+        ...prev,
+        { id: newId, title: name, iconName, storageKey: `custom-links-${newId}`, createdAt: new Date().toISOString() },
+      ])
+    }
+    onClose()
   }
 
   return (
+    <Modal isOpen onClose={onClose} title={id ? '编辑分类' : '新建分类'}>
+      <form onSubmit={saveSection} className="flex flex-col gap-4">
+        <div>
+          <label htmlFor={inputId} className="mb-1 block text-xs font-medium text-zinc-500 dark:text-zinc-400">
+            分类名称
+          </label>
+          <input
+            id={inputId}
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="例如：学习资料"
+            required
+            autoFocus
+            className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-800 outline-none focus:ring-2 focus:ring-claude-400/40 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+          />
+        </div>
+        <fieldset>
+          <legend className="mb-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">图标</legend>
+          <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-6">
+            {ICON_OPTIONS.map(({ name, label, icon: Icon }) => (
+              <button key={name} type="button" title={label} aria-label={label} aria-pressed={iconName === name}
+                onClick={() => setIconName(name)}
+                className={`grid min-h-10 place-items-center rounded-lg transition-colors ${iconName === name
+                  ? 'bg-claude-600 text-white'
+                  : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'}`}
+              >
+                <Icon size={16} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <div className="flex justify-end gap-2">
+          <Button type="button" onClick={onClose}>取消</Button>
+          <Button type="submit" variant="primary" disabled={!title.trim()}>{id ? '保存' : '创建'}</Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+export default function CustomSectionAddButton() {
+  const [open, setOpen] = useState(false)
+
+  return (
     <>
-      <GlassCard
-        hover
-        onClick={() => setModalOpen(true)}
-        className="p-5 border-dashed border-zinc-200 dark:border-zinc-700 cursor-pointer group"
-      >
-        <div className="flex flex-col items-center justify-center gap-2 py-4 text-zinc-400 dark:text-zinc-500 group-hover:text-claude-500 transition-colors">
-          <div className="w-10 h-10 rounded-xl border-2 border-dashed border-current flex items-center justify-center">
-            <Plus size={18} />
-          </div>
-          <span className="text-sm font-medium">添加自定义分类</span>
-          <span className="text-xs">创建你自己的链接板块</span>
-        </div>
+      <GlassCard className="border-dashed">
+        <button type="button" onClick={() => setOpen(true)}
+          className="flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl p-3 text-sm font-medium text-zinc-600 transition-colors hover:text-claude-600 dark:text-zinc-300 dark:hover:text-claude-400">
+          <Plus size={17} aria-hidden="true" />
+          添加自定义分类
+        </button>
       </GlassCard>
-
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title="新建分类板块"
-      >
-        <div className="flex flex-col gap-4">
-          <div>
-            <label className="text-xs text-zinc-500 dark:text-zinc-400 mb-1 block">
-              分类名称 *
-            </label>
-            <input
-              type="text"
-              value={form.title}
-              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-              onKeyDown={(e) => e.key === 'Enter' && addSection()}
-              placeholder="例如：娱乐、学习、购物..."
-              autoFocus
-              className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-claude-400/40 text-zinc-800 dark:text-zinc-100"
-            />
-          </div>
-
-          <div>
-            <label className="text-xs text-zinc-500 dark:text-zinc-400 mb-2 block">
-              选择图标
-            </label>
-            <div className="grid grid-cols-9 gap-1.5">
-              {ICON_OPTIONS.map(({ name, icon: Icon }) => (
-                <button
-                  key={name}
-                  onClick={() => setForm((f) => ({ ...f, iconName: name }))}
-                  className={[
-                    'flex items-center justify-center w-8 h-8 rounded-lg transition-colors',
-                    form.iconName === name
-                      ? 'bg-claude-500 text-white'
-                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700',
-                  ].join(' ')}
-                >
-                  <Icon size={14} />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex gap-2 pt-1">
-            <Button variant="secondary" className="flex-1" onClick={() => setModalOpen(false)}>
-              取消
-            </Button>
-            <Button
-              variant="primary"
-              className="flex-1"
-              onClick={addSection}
-              disabled={!form.title.trim()}
-            >
-              创建
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      {open && <CustomSectionEditor onClose={() => setOpen(false)} />}
     </>
   )
 }

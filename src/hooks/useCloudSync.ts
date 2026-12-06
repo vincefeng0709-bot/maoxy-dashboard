@@ -1,32 +1,16 @@
-import { LOCAL_UPDATED_AT_KEY } from './useLocalStorage'
+import {
+  applySnapshot, collectLocalData, normalizeSnapshot, notifySnapshotChanges,
+  readTimestamp, SnapshotError,
+} from '../lib/dashboardSnapshot'
 
 // 双端口容错：443 被代理/防火墙掐断时自动切换 8443，并记住可用的那个
 const API_BASES = ['https://api.xinymao.cn', 'https://api.xinymao.cn:8443']
 // 注意：前端打包后 token 对外可见，仅用于防止随意扫描，不是真正的身份认证
 const SYNC_TOKEN = 'mx-57a3c5c3783b54ffd0bd0f09277e3bd6'
 
-const SYNC_KEYS = [
-  'dashboard-settings',
-  'todos',
-  'quick-note',
-  'reading-list',
-  'ai-tools',
-  'dev-links',
-  'research-links',
-  'blog-links',
-  'custom-sections',
-  'github-username',
-  'weather-city',
-  'music-config',
-  'countdowns',
-  'arxiv-config',
-  'search-history',
-  'translator-langs',
-]
-
 export interface SyncResult {
   ok: boolean
-  /** 拉取时云端数据是否与本地不同（需要刷新页面） */
+  /** 拉取是否更新了本地工作台数据 */
   changed?: boolean
   /** 失败时的可读原因 */
   error?: string
@@ -69,101 +53,138 @@ export async function apiFetch(path: string, options?: RequestInit) {
   throw lastError
 }
 
-/** 收集自定义分类的动态 storageKey */
-function getCustomKeys(): string[] {
-  const keys: string[] = []
-  try {
-    const raw = localStorage.getItem('custom-sections')
-    if (raw) {
-      const sections = JSON.parse(raw) as { storageKey?: string }[]
-      sections.forEach((s) => {
-        if (s.storageKey) keys.push(s.storageKey)
-      })
-    }
-  } catch {
-    // custom-sections 损坏时跳过，不影响其余数据同步
-  }
-  return keys
-}
-
-export function collectLocalData(): Record<string, unknown> {
-  const data: Record<string, unknown> = {}
-  ;[...SYNC_KEYS, ...getCustomKeys()].forEach((k) => {
-    try {
-      const v = localStorage.getItem(k)
-      if (v) data[k] = JSON.parse(v)
-    } catch {
-      // 单个 key 损坏时跳过，不拖垮整次推送
-    }
-  })
-  return data
-}
-
 function requestError(error: unknown): string {
+  if (error instanceof SnapshotError) return error.message
   if (error instanceof DOMException && error.name === 'TimeoutError') return '云同步请求超时，请稍后重试'
   if (error instanceof TypeError) return '无法连接云同步服务，请检查网络或服务端 HTTPS 证书'
   return '云同步失败，无法处理同步数据'
 }
 
-export async function pushToCloud(): Promise<SyncResult> {
+// This is local metadata only. The API still receives the existing flat snapshot.
+const SYNC_BASE_KEY = 'dashboard-sync-base'
+const CONFLICT = '本机与云端数据都可能有变化。请先导出备份，再手动选择同步方向。'
+
+interface SyncBase {
+  remoteAt: number
+  localAt: number
+}
+
+function readBase(): SyncBase | null {
   try {
+    const stored = JSON.parse(localStorage.getItem(SYNC_BASE_KEY) ?? 'null') as SyncBase | null
+    return stored && validTime(stored.remoteAt) && validTime(stored.localAt) ? stored : null
+  } catch {
+    return null
+  }
+}
+
+function rememberBase(remoteAt: number, localAt: number) {
+  try {
+    localStorage.setItem(SYNC_BASE_KEY, JSON.stringify({ remoteAt, localAt }))
+  } catch {
+    // Failed observation will make the next automatic push conservative.
+  }
+}
+
+function validTime(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+async function readRemote(res: Response) {
+  const payload: unknown = await res.json()
+  const snapshot = normalizeSnapshot(payload)
+  const { _updatedAt } = payload as Record<string, unknown>
+  const remoteAt = typeof _updatedAt === 'string' && /^\d+$/.test(_updatedAt)
+    ? Number(_updatedAt)
+    : _updatedAt ?? 0
+  if (!validTime(remoteAt)) throw new SnapshotError('云端数据时间戳无效')
+  return { snapshot, remoteAt }
+}
+
+function sameSnapshot(a: Record<string, unknown>, b: Record<string, unknown>) {
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length
+    && keys.every((key) => JSON.stringify(a[key]) === JSON.stringify(b[key]))
+}
+
+export async function pushToCloud({ replaceRemote = false } = {}): Promise<SyncResult> {
+  try {
+    let remoteAt = 0
+    let remoteSnapshot: Record<string, unknown> | undefined
+    if (!replaceRemote) {
+      const preflight = await apiFetch('/data')
+      if (!preflight.ok) return { ok: false, error: statusError(preflight.status) }
+      const remote = await readRemote(preflight)
+      remoteAt = remote.remoteAt
+      remoteSnapshot = remote.snapshot
+    }
+
     const data = collectLocalData()
     if (!Object.keys(data).length) return { ok: false, error: '没有可推送的本地数据' }
-    data._updatedAt = Number(localStorage.getItem(LOCAL_UPDATED_AT_KEY)) || Date.now()
+    const localAt = readTimestamp()
+    const base = readBase()
+    if (remoteSnapshot) {
+      if (sameSnapshot(data, remoteSnapshot)) {
+        rememberBase(remoteAt, localAt)
+        return { ok: true }
+      }
+      if (base ? remoteAt !== base.remoteAt : Object.keys(remoteSnapshot).length > 0) {
+        return { ok: false, error: CONFLICT }
+      }
+      if (base?.localAt === localAt && Object.keys(remoteSnapshot).length) {
+        return { ok: true }
+      }
+    }
+    const updatedAt = Math.max(localAt, Date.now(), remoteAt + 1, (base?.remoteAt ?? 0) + 1)
     const res = await apiFetch('/data', {
       method: 'POST',
-      body: JSON.stringify(data),
+      body: JSON.stringify({ ...data, _updatedAt: updatedAt }),
     })
     if (!res.ok) return { ok: false, error: statusError(res.status) }
+    rememberBase(updatedAt, localAt)
     return { ok: true }
   } catch (error) {
     return { ok: false, error: requestError(error) }
   }
 }
 
-export async function pullFromCloud(): Promise<SyncResult> {
+export async function pullFromCloud({ replaceLocal = false } = {}): Promise<SyncResult> {
   try {
+    const startedAt = readTimestamp()
     const res = await apiFetch('/data')
     if (!res.ok) return { ok: false, error: statusError(res.status) }
-    const data = (await res.json()) as Record<string, unknown>
-    if (!data || typeof data !== 'object' || Array.isArray(data)) {
-      return { ok: false, error: '云端数据格式不正确' }
+    const { snapshot, remoteAt } = await readRemote(res)
+    const localAt = readTimestamp()
+    if (localAt !== startedAt) {
+      return { ok: false, error: '拉取期间本地数据已修改，请重新拉取' }
     }
-    const keys = Object.keys(data).filter((k) =>
-      SYNC_KEYS.includes(k) || /^custom-links-[\w-]+$/.test(k)
-    )
-    if (keys.length === 0) return { ok: true, changed: false }
-
-    // 本地比云端新（比如上次推送失败）：反向推送，避免覆盖本地修改
-    const remoteAt = Number(data._updatedAt ?? 0)
-    const localAt = Number(localStorage.getItem(LOCAL_UPDATED_AT_KEY) ?? 0)
-    if (localAt > remoteAt) {
-      const pushed = await pushToCloud()
-      return { ok: pushed.ok, changed: false, error: pushed.error }
+    if (!Object.keys(snapshot).length) {
+      if (replaceLocal) return { ok: false, error: '云端没有可恢复的工作台数据' }
+      rememberBase(remoteAt, localAt)
+      return { ok: true, changed: false }
     }
 
-    let changed = false
-    keys.forEach((k) => {
-      const next = JSON.stringify(data[k])
-      if (localStorage.getItem(k) !== next) {
-        localStorage.setItem(k, next)
-        changed = true
+    if (!replaceLocal) {
+      const local = collectLocalData()
+      if (sameSnapshot(local, snapshot)) {
+        rememberBase(remoteAt, localAt)
+        return { ok: true, changed: false }
       }
-    })
-
-    // 清理已在别的设备上删除的自定义分类残留数据
-    for (let i = localStorage.length - 1; i >= 0; i--) {
-      const k = localStorage.key(i)
-      if (k && k.startsWith('custom-links-') && !(k in data)) {
-        localStorage.removeItem(k)
-        changed = true
+      const base = readBase()
+      if (base && base.localAt !== localAt) {
+        return { ok: false, error: base.remoteAt === remoteAt
+          ? '此设备上有未同步的修改，已保留。你可以手动推送。'
+          : CONFLICT }
+      }
+      if (!base && Object.keys(local).length && localAt >= remoteAt) {
+        return { ok: false, error: CONFLICT }
       }
     }
 
-    if (changed) {
-      localStorage.setItem(LOCAL_UPDATED_AT_KEY, String(remoteAt || 0))
-    }
-    return { ok: true, changed }
+    const keys = applySnapshot(snapshot, remoteAt)
+    rememberBase(remoteAt, readTimestamp())
+    notifySnapshotChanges(keys, false)
+    return { ok: true, changed: keys.length > 0 }
   } catch (error) {
     return { ok: false, error: requestError(error) }
   }
